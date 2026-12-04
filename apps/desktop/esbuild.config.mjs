@@ -10,7 +10,10 @@ const common = {
   target: 'node22',
   sourcemap: true,
   external: ['electron'],
-  alias: { '@ovi/shared-contracts': resolve(here, '../../packages/shared-contracts/src/index.ts') },
+  alias: {
+    '@ovi/shared-contracts/allowlist': resolve(here, '../../packages/shared-contracts/src/allowlist.ts'),
+    '@ovi/shared-contracts': resolve(here, '../../packages/shared-contracts/src/index.ts'),
+  },
   logLevel: 'info',
 };
 

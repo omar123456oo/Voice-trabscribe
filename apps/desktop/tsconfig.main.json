@@ -6,7 +6,10 @@
     "noEmit": true,
     "lib": ["ES2023", "DOM"],
     "types": ["node"],
-    "paths": { "@ovi/shared-contracts": ["../../packages/shared-contracts/src/index.ts"] }
+    "paths": {
+      "@ovi/shared-contracts": ["../../packages/shared-contracts/src/index.ts"],
+      "@ovi/shared-contracts/allowlist": ["../../packages/shared-contracts/src/allowlist.ts"]
+    }
   },
   "include": ["src/main", "src/preload", "test", "e2e", "vitest.config.ts", "playwright.config.ts"]
 }

@@ -9,19 +9,9 @@ import {
   uiThemeSchema,
 } from './models';
 
-export const IPC_CHANNELS = [
-  'system:status',
-  'system:info',
-  'projects:create',
-  'projects:list',
-  'dashboard:stats',
-  'settings:get',
-  'settings:set',
-] as const;
-export type IpcChannel = (typeof IPC_CHANNELS)[number];
-
-export const IPC_EVENTS = ['engine:status-changed'] as const;
-export type IpcEvent = (typeof IPC_EVENTS)[number];
+export { IPC_CHANNELS, IPC_EVENTS, isIpcChannel, isIpcEvent } from './allowlist';
+export type { IpcChannel, IpcEvent } from './allowlist';
+import type { IpcChannel } from './allowlist';
 
 const empty = z.object({}).strict();
 
@@ -78,11 +68,3 @@ export const ENGINE_METHOD: Record<Exclude<IpcChannel, 'system:status'>, string>
   'settings:get': 'settings.get',
   'settings:set': 'settings.set',
 };
-
-export function isIpcChannel(x: unknown): x is IpcChannel {
-  return typeof x === 'string' && (IPC_CHANNELS as readonly string[]).includes(x);
-}
-
-export function isIpcEvent(x: unknown): x is IpcEvent {
-  return typeof x === 'string' && (IPC_EVENTS as readonly string[]).includes(x);
-}
