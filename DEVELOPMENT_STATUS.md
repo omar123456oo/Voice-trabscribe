@@ -1,6 +1,6 @@
 # Development Status
 
-**Current phase:** Phase 1 — Architecture and Foundation: **implemented and tested on Linux**. Final whole-branch review pending.
+**Current phase:** Phase 1 — Architecture and Foundation: **complete on Linux** (Windows verification pending a Windows machine).
 **Next phase:** Phase 2 — Audio management (needs FFmpeg installed).
 **Last updated:** 2026-12-04
 
@@ -21,7 +21,7 @@
 
 ## In-progress features
 
-- Final whole-branch review of Phase 1.
+- None.
 
 ## Pending features
 
@@ -46,14 +46,14 @@
 | AI engine (pytest) | `npm run test:engine` | 46 passed |
 | Electron main (vitest) | `npm run test:main -w apps/desktop` | 36 passed |
 | Renderer (Angular + vitest) | `npm run test:renderer -w apps/desktop` | 11 passed |
-| End-to-end, online | `npm run e2e` | 11 passed |
-| End-to-end, **offline** (no network namespace) | `node scripts/e2e-offline.mjs` | 11 passed |
+| End-to-end, online | `npm run e2e` | 12 passed |
+| End-to-end, **offline** (no network namespace) | `node scripts/e2e-offline.mjs` | 12 passed |
 | Lint / type-check | `uv run ruff check .`, `npx tsc -p apps/desktop/tsconfig.main.json`, `ng build` (strict templates) | clean |
 
 The offline run executes inside a Linux network namespace that has only a loopback interface. DNS and HTTPS requests fail inside it (checked with `curl`).
 
 ## Next development actions
 
-1. Complete the final review of Phase 1 and fix any important findings.
+1. Owner review of Phase 1 (run `npm run dev`).
 2. Install FFmpeg on the development machine.
 3. Write the detailed Phase 2 plan (audio management).

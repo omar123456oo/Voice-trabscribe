@@ -39,3 +39,21 @@ test('missing Python shows engine error state with retry', async () => {
     await app.close();
   }
 });
+
+test('second launch on the same data folder exits without starting another engine', async () => {
+  const { spawn } = await import('node:child_process');
+  const { readFileSync } = await import('node:fs');
+  const dataDir = freshDataDir();
+  const { app, page } = await launch(dataDir);
+  try {
+    await waitEngineReady(page);
+    const electronPath = require('electron') as unknown as string;
+    const second = spawn(electronPath, ['.'], { cwd: join(__dirname, '..'), env: { ...process.env, OVI_DATA_DIR: dataDir } });
+    const code = await new Promise<number | null>((res) => second.on('exit', (c) => res(c)));
+    expect(code).toBe(0);
+    const mainLog = readFileSync(join(dataDir, 'logs', 'main.log'), 'utf8');
+    expect(mainLog.match(/starting; data dir=/g)?.length).toBe(1);
+  } finally {
+    await app.close();
+  }
+});

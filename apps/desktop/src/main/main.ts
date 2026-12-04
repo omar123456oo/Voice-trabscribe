@@ -37,7 +37,10 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
-if (!app.requestSingleInstanceLock()) {
+// A second launch must not start a second engine on the same database: it hands focus to
+// the first instance and exits.
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
   app.quit();
 }
 
@@ -120,6 +123,7 @@ app.on('second-instance', () => {
 });
 
 app.whenReady().then(async () => {
+  if (!gotSingleInstanceLock) return;
   Menu.setApplicationMenu(null);
   registerAppProtocol();
   registerIpc(ipcMain, engine, (level, m) => log[level](m));
