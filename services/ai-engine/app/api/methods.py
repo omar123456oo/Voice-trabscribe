@@ -15,8 +15,11 @@ from app.core.errors import EngineError, InvalidParams
 from app.database.engine import session_scope
 from app.database.repositories import settings as settings_repo
 from app.database.repositories.dashboard import dashboard_stats
+from app.database.repositories.model_registry import ModelRegistryRepo, model_to_dto
 from app.database.repositories.projects import ProjectsRepo, project_to_dto
 from app.database.repositories.recordings import RecordingsRepo, recording_to_dto
+from app.model_registry import catalog
+from app.model_registry.install import install_from_directory
 from app.processing.jobs import JobManager
 from app.projects import archive
 from app.recording.live import LiveRecordings
@@ -119,6 +122,23 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     def settings_set(p: dict) -> dict:
         with session_scope(ctx.db) as s:
             return settings_repo.set_value(s, p.get("key"), p.get("value"))
+
+    def models_list(p: dict) -> list[dict]:
+        with session_scope(ctx.db) as s:
+            return [model_to_dto(m) for m in ModelRegistryRepo(s).list()]
+
+    def models_install(p: dict) -> dict:
+        return install_from_directory(ctx.db, ctx.data_dir, Path(_required_str(p, "path")))
+
+    def models_remove(p: dict) -> dict:
+        with session_scope(ctx.db) as s:
+            ModelRegistryRepo(s).delete(_required_str(p, "id", 36))
+        return {"ok": True}
+
+    def models_recommended(p: dict) -> dict:
+        info = hardware.system_info()
+        key = catalog.recommend(info["cpuThreads"], info["ramTotalBytes"])
+        return {"modelKey": key, "reason": f"based on {info['cpuThreads']} CPU threads and available RAM"}
 
     def audio_probe(p: dict) -> dict:
         path = Path(_required_str(p, "path"))
@@ -228,3 +248,7 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     server.register("dashboard.stats", stats)
     server.register("settings.get", settings_get)
     server.register("settings.set", settings_set)
+    server.register("models.list", models_list)
+    server.register("models.install", models_install)
+    server.register("models.remove", models_remove)
+    server.register("models.recommended", models_recommended)
