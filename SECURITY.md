@@ -20,6 +20,7 @@
 | Network | Requests with schemes other than `app:`, `file:`, `data:`, `blob:`, `devtools:` are cancelled |
 | Navigation | `will-navigate` denied; `window.open` denied; `<webview>` disabled |
 | Permissions | Only `media` (microphone, used from Phase 2) is granted; everything else is denied |
+| Inline scripts | Forbidden by the CSP. Angular's critical-CSS inlining is turned off because it loads stylesheets through an inline `onload` handler (`angular.json` → `optimization.styles.inlineCritical: false`) |
 
 ## 3. IPC controls
 

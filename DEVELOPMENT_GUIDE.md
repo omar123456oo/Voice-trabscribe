@@ -30,7 +30,9 @@ models/  storage/            Local only, never committed
 | `npm run dev` | Build and launch the app |
 | `npm test` | All unit tests |
 | `npm run e2e` | End-to-end tests with Playwright against the built app |
-| `node scripts/e2e-offline.mjs` | End-to-end tests with networking disabled (Linux) |
+| `node scripts/e2e-offline.mjs` | End-to-end tests inside a network namespace with only loopback (Linux; needs `unshare` and `ip`) |
+
+Build before running end-to-end tests: `npm run build`.
 
 ## 4. Conventions
 

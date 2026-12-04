@@ -47,4 +47,24 @@ describe('TranslationService', () => {
   it('en and ar dictionaries have the same keys', () => {
     expect(svc.keys('ar')).toEqual(svc.keys('en'));
   });
+
+  it('loads saved language on a later init when the first init failed', async () => {
+    invoke.mockRejectedValueOnce(new Error('ENGINE_UNAVAILABLE'));
+    await svc.init();
+    expect(svc.lang()).toBe('en');
+    expect(svc.loaded()).toBe(false);
+    invoke.mockResolvedValueOnce({ 'ui.language': 'ar' });
+    await svc.init();
+    expect(svc.lang()).toBe('ar');
+    expect(svc.loaded()).toBe(true);
+  });
+
+  it('does not override a language the user chose before settings loaded', async () => {
+    invoke.mockRejectedValueOnce(new Error('ENGINE_UNAVAILABLE'));
+    await svc.init();
+    await svc.setLang('ar');
+    invoke.mockResolvedValueOnce({ 'ui.language': 'en' });
+    await svc.init();
+    expect(svc.lang()).toBe('ar');
+  });
 });

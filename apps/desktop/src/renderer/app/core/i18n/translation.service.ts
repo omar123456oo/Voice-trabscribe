@@ -15,18 +15,28 @@ export class TranslationService {
   private readonly doc = inject(DOCUMENT);
   private readonly current = signal<UiLanguage>('en');
   readonly lang = this.current.asReadonly();
+  private readonly settled = signal(false);
+  /** True once the saved preference was read, or the user chose a language. */
+  readonly loaded = this.settled.asReadonly();
 
-  /** Load the saved language. Falls back to English when settings are unavailable. */
+  /**
+   * Load the saved language. Keeps the current language when settings are unavailable
+   * (engine still starting); call again later. Never overrides a choice the user already made.
+   */
   async init(): Promise<void> {
+    if (this.settled()) return;
     try {
       const settings = await this.ipc.invoke('settings:get', {});
+      if (this.settled()) return;
       this.apply(settings['ui.language'] ?? 'en');
+      this.settled.set(true);
     } catch {
-      this.apply('en');
+      this.apply(this.current());
     }
   }
 
   async setLang(lang: UiLanguage): Promise<void> {
+    this.settled.set(true);
     this.apply(lang);
     try {
       await this.ipc.invoke('settings:set', { key: 'ui.language', value: lang });
