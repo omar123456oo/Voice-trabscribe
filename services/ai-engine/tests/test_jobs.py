@@ -8,7 +8,7 @@ from app.database.engine import init_database, session_scope
 from app.database.models import ProcessingJob
 from app.database.repositories.projects import ProjectsRepo
 from app.processing.context import JobContext
-from app.processing.jobs import INTERRUPTED_MESSAGE, JobManager
+from app.processing.jobs import DISK_FULL_MESSAGE, INTERRUPTED_MESSAGE, JobManager
 
 
 class Recorder:
@@ -124,6 +124,20 @@ def test_failed_handler_records_message(env):
     assert jobs[a["id"]]["status"] == "failed"
     assert jobs[a["id"]]["errorMessage"] == "The file is damaged or is not an audio file"
     assert jobs[b["id"]]["errorMessage"] == "Unexpected error while processing"
+
+
+def test_disk_full_during_job_gets_clear_message(env):
+    def full(ctx):
+        raise OSError(28, "No space left on device")
+
+    m, _ = make(env, {"import_audio": full})
+    a = m.submit("import_audio", env[2], {})
+    m.start()
+    assert m.wait_idle(5)
+    m.stop()
+    [job] = [j for j in m.list() if j["id"] == a["id"]]
+    assert job["status"] == "failed"
+    assert job["errorMessage"] == DISK_FULL_MESSAGE
 
 
 def test_recover_interrupted_marks_failed(env):

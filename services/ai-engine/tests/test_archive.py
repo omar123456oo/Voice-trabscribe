@@ -267,3 +267,40 @@ def test_rpc_export_and_restore_jobs(engine, audio_fixtures, tmp_path):
     assert done["params"]["projectId"] not in (None, pid)
     bad = engine.call("projects.export", {"projectId": pid, "destPath": str(tmp_path / "x.zip")})
     assert bad["error"]["code"] == -32602
+
+
+def test_crash_cleanup_removes_export_part_and_restore_staging(env):
+    from app.processing.registry import build_job_manager
+
+    eng, data, tmp = env
+    with session_scope(eng) as s:
+        pid = ProjectsRepo(s).create("p", None).id
+        exp = ProcessingJob(
+            project_id=pid,
+            job_type="export_project",
+            status="running",
+            params_json=json.dumps({"destPath": str(tmp / "x.oviproj")}),
+        )
+        res = ProcessingJob(
+            project_id=None,
+            job_type="restore_project",
+            status="running",
+            params_json=json.dumps({"archivePath": str(tmp / "x.oviproj")}),
+        )
+        s.add_all([exp, res])
+        s.flush()
+        exp_id, res_id = exp.id, res.id
+    part = tmp / "x.oviproj.part"
+    part.write_bytes(b"partial")
+    staging = archive.staging_dir(data, res_id)
+    (staging / "audio" / "original").mkdir(parents=True)
+    (staging / "audio" / "original" / "a.wav").write_bytes(b"x")
+    storage.make_read_only(staging / "audio" / "original" / "a.wav")
+
+    build_job_manager(eng, data, lambda m, p: None).recover_interrupted()
+
+    assert not part.exists()
+    assert not staging.exists()
+    with session_scope(eng) as s:
+        assert s.get(ProcessingJob, exp_id).status == "failed"
+        assert s.get(ProcessingJob, res_id).status == "failed"

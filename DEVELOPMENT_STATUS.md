@@ -64,7 +64,7 @@
 | Suite | Command | Result |
 |---|---|---|
 | Shared contracts | `npm run test:contracts` | 19 passed |
-| AI engine (pytest) | `npm run test:engine` | 111 passed |
+| AI engine (pytest) | `npm run test:engine` | 113 passed |
 | Electron main (vitest) | `npm run test:main -w apps/desktop` | 55 passed |
 | Renderer (Angular + vitest) | `npm run test:renderer -w apps/desktop` | 34 passed |
 | End-to-end, online | `npm run e2e` | 19 passed (4 consecutive full runs, no failures) |

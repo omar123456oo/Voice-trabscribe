@@ -4,6 +4,7 @@ The database is the queue: the worker always takes the oldest queued job. Progre
 changes are reported with the `job.updated` notification (progress throttled, state changes always).
 """
 
+import errno
 import json
 import logging
 import threading
@@ -22,6 +23,7 @@ log = logging.getLogger(__name__)
 
 INTERRUPTED_MESSAGE = "Interrupted: the application closed while this job was running"
 UNEXPECTED_MESSAGE = "Unexpected error while processing"
+DISK_FULL_MESSAGE = "The disk is full. Free some space and try again."
 FINAL_STATES = ("completed", "failed", "cancelled")
 
 Handler = Callable[[JobContext], dict | None]
@@ -297,6 +299,12 @@ class JobManager:
             dto = save(status="failed", error_message=INTERRUPTED_MESSAGE, finished_at=utc_now())
         except EngineError as e:
             dto = save(status="failed", error_message=e.message, finished_at=utc_now())
+        except OSError as e:
+            disk_full = e.errno in (errno.ENOSPC, getattr(errno, "EDQUOT", -1))
+            if not disk_full:
+                log.exception("job %s (%s) failed", job.id, job.job_type)
+            message = DISK_FULL_MESSAGE if disk_full else UNEXPECTED_MESSAGE
+            dto = save(status="failed", error_message=message, finished_at=utc_now())
         except Exception:
             log.exception("job %s (%s) failed", job.id, job.job_type)
             dto = save(status="failed", error_message=UNEXPECTED_MESSAGE, finished_at=utc_now())
