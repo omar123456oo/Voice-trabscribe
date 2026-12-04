@@ -101,7 +101,7 @@ class RpcServer:
             return
         except EngineError as e:
             if not is_notification:
-                self._error(id_, APP_ERROR, e.message, {"code": e.code})
+                self._error(id_, APP_ERROR, e.message, {"code": e.code, **e.data})
             return
         except Exception:
             log.exception("unhandled error in method %s", method)
