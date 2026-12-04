@@ -14,8 +14,20 @@ The application is distributed commercially. Every dependency must allow commerc
 | Python (CPython) | Engine runtime | PSF-2.0 |
 | SQLAlchemy | Database access | MIT |
 | Alembic | Migrations | MIT |
-| Inter font | UI Latin text | OFL-1.1 |
-| Noto Sans Arabic font | UI Arabic text | OFL-1.1 |
+| psutil | Hardware information | BSD-3-Clause |
+| IBM Plex Sans, IBM Plex Sans Arabic (@fontsource) | UI text | OFL-1.1 |
+| Material Symbols (material-symbols) | UI icons | Apache-2.0 |
+| FFmpeg / ffprobe (BtbN `lgpl` build, n8.1) | Audio decoding, probing, peaks | **LGPL-2.1-or-later** (see below) |
+
+### FFmpeg (LGPL)
+
+The application runs FFmpeg as separate executables (`ffmpeg`, `ffprobe`); it does not link to FFmpeg libraries. The build used is the BtbN FFmpeg-Builds `lgpl` variant, configured without `--enable-gpl` and without `--enable-nonfree` (checked with `ffmpeg -buildconf`). `scripts/fetch-ffmpeg.mjs` downloads it, verifies the SHA-256 from the release's `checksums.sha256`, and stores `LICENSE.txt` and `SOURCE.txt` (URL, hash, date) next to the binaries in `vendor/ffmpeg/<platform>-x64/`.
+
+Obligations for distribution (Phase 7 packaging checklist):
+- Ship the LGPL licence text and a notice that FFmpeg is used under the LGPL.
+- Offer the corresponding FFmpeg source (the exact upstream tag and build scripts) or a written offer, for at least three years.
+- Do not prevent users from replacing the FFmpeg executables.
+- Pin the exact build (not the rolling `latest`) and record its hash.
 
 ## Development-only dependencies (not shipped)
 
@@ -26,4 +38,4 @@ The application is distributed commercially. Every dependency must allow commerc
 
 ## Planned (verify before adding)
 
-See roadmap §4: faster-whisper (MIT), Silero VAD (MIT), DeepFilterNet (MIT/Apache-2.0), sherpa-onnx (Apache-2.0), llama.cpp (MIT), Qwen3 models (Apache-2.0), ReportLab (BSD), FFmpeg LGPL build.
+See roadmap §4: faster-whisper (MIT), Silero VAD (MIT), DeepFilterNet (MIT/Apache-2.0), sherpa-onnx (Apache-2.0), llama.cpp (MIT), Qwen3 models (Apache-2.0), ReportLab (BSD).

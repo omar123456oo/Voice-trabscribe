@@ -1,0 +1,14 @@
+:host { display: block; }
+.filters { display: flex; gap: 12px; align-items: center; margin-top: 20px; flex-wrap: wrap; }
+.search { position: relative; flex: 1; max-width: 420px; display: flex; align-items: center;
+  .material-symbols-outlined { position: absolute; inset-inline-start: 8px; color: var(--ovi-muted); font-size: 20px; pointer-events: none; }
+  input { width: 100%; padding-inline-start: 34px; }
+}
+.panel, ovi-state-message { display: block; margin-top: 16px; }
+.name { font-weight: 600; color: var(--ovi-ink); text-decoration: none; &:hover { text-decoration: underline; } &:focus-visible { outline: 2px solid var(--ovi-signal); } }
+.desc { color: var(--ovi-muted); font-size: 0.8125rem; max-width: 70ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub { color: var(--ovi-muted); }
+.row-actions { text-align: end; white-space: nowrap; }
+.icon-btn--danger:hover:not(:disabled) { color: var(--ovi-error); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.head-actions { display: flex; gap: 8px; }

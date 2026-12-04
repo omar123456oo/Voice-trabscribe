@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { freshDataDir, launch, waitEngineReady } from './app';
+import { freshDataDir, launch, waitEngineReady, fillDialogField } from './app';
 
 test('project and language persist after restart', async () => {
   const dataDir = freshDataDir();
   let { app, page } = await launch(dataDir);
   await waitEngineReady(page);
   await page.getByTestId('create-project').click();
-  await page.getByTestId('project-name').fill('Persistent project');
+  await fillDialogField(page, 'project-name', 'Persistent project');
   await page.getByTestId('create-submit').click();
   await expect(page.getByTestId('recent-projects')).toContainText('Persistent project');
   await page.getByTestId('lang-toggle').click();

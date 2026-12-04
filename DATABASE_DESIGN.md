@@ -49,24 +49,28 @@ Deleting a project deletes all its recordings, jobs, reports, logs and every row
 | original_path | TEXT NOT NULL | Relative path; the original file is never modified |
 | enhanced_path | TEXT | Noise-reduced copy (Phase 4) |
 | file_name, format, codec | TEXT | |
-| duration_ms, sample_rate, channels, size_bytes | INTEGER | From ffprobe (Phase 2) |
-| sha256 | TEXT(64) | Integrity of the original |
-| status | TEXT NOT NULL | `imported`, `recording`, `processing`, `processed`, `failed` |
+| duration_ms, sample_rate, channels, size_bytes | INTEGER | From ffprobe for imports; from the byte count for live recordings |
+| sha256 | TEXT(64) | SHA-256 of the original, set when the file is complete |
+| status | TEXT NOT NULL | `processing` (import copying), `recording` (live, file still growing), `imported`, `recovered` (live recording repaired after a crash), `processed`, `failed` |
+| note | TEXT | Short explanation shown to the user, for example for `recovered` (migration 0002) |
 | created_at | TEXT NOT NULL | |
+
+Original files live at `projects/<projectId>/audio/original/<recordingId><ext>` and are made read-only as soon as they are complete. Waveform peaks are derived data at `projects/<projectId>/audio/derived/<recordingId>.peaks.json`.
 
 ### processing_jobs
 | Column | Type | Notes |
 |---|---|---|
 | id | PK | |
-| project_id | FK → projects, CASCADE, indexed | |
-| recording_id | FK → recordings, CASCADE, nullable, indexed | |
-| job_type | TEXT NOT NULL | For example `transcription`, `enhancement` |
+| project_id | FK → projects, CASCADE, **nullable** (migration 0002), indexed | NULL while a restore job has not yet created its project |
+| recording_id | FK → recordings, CASCADE, nullable, indexed | Set by an import job as soon as it creates the recording |
+| job_type | TEXT NOT NULL | Phase 2: `import_audio`, `export_project`, `restore_project`. Later: `transcription`, `enhancement`, … |
 | status | TEXT NOT NULL, indexed | `queued`, `running`, `completed`, `failed`, `cancelled` |
 | progress | REAL NOT NULL | 0.0–1.0 |
 | stage | TEXT | Current pipeline step |
 | checkpoint_json | TEXT | Resume data |
 | error_message | TEXT | |
-| params_json | TEXT | Settings used for the job |
+| params_json | TEXT | Settings used for the job (for example the source path of an import) |
+| result_json | TEXT | Result of a completed job, for example `{"recordingId": …}` (migration 0002) |
 | created_at, started_at, finished_at | TEXT | |
 
 ### speakers
@@ -178,7 +182,16 @@ Deleting a project deletes all its recordings, jobs, reports, logs and every row
 | context_json | TEXT | |
 | created_at | TEXT NOT NULL | |
 
-## 4. Migration rules
+## 4. Migrations
+
+| Revision | Content |
+|---|---|
+| `0001` | Initial schema: all 13 tables, indexes, foreign keys |
+| `0002` | `recordings.note`; `processing_jobs.result_json`; `processing_jobs.project_id` nullable (batch table rebuild on SQLite) |
+
+The engine reports the current revision in the `engine.ready` notification (`schemaRevision`). Project backups record it too, and a backup from a newer revision is refused.
+
+## 5. Migration rules
 
 - Never edit a migration that has been released. Add a new revision.
 - Use `render_as_batch` (already configured) so column changes work on SQLite.

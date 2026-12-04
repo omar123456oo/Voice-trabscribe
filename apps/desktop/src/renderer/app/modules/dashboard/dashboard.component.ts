@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { RouterLink } from '@angular/router';
 import type { DashboardStatsDto, ProjectDto, SystemInfoDto } from '@ovi/shared-contracts';
 import { EngineStatusService } from '../../core/engine-status.service';
 import { formatBytes, formatDate } from '../../core/format';
@@ -12,7 +13,7 @@ import { CreateProjectDialogComponent } from '../projects/create-project-dialog/
 @Component({
   selector: 'ovi-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [StateMessageComponent],
+  imports: [StateMessageComponent, RouterLink],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })

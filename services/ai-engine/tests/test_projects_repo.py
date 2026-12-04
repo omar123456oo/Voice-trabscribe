@@ -2,7 +2,7 @@ import uuid
 
 import pytest
 
-from app.core.errors import InvalidParams
+from app.core.errors import EngineError, InvalidParams
 from app.database.engine import init_database, session_scope
 from app.database.repositories.projects import ProjectsRepo, project_to_dto
 
@@ -96,6 +96,52 @@ def test_ready_reports_schema_revision(tmp_path):
     e = EngineProc(tmp_path / "d")
     try:
         ready = e.read_message()
-        assert ready["params"]["schemaRevision"] == "0001"
+        assert ready["params"]["schemaRevision"] == "0002"
     finally:
         e.close()
+
+
+def _mk(eng, *names):
+    with session_scope(eng) as s:
+        return [ProjectsRepo(s).create(n, None).id for n in names]
+
+
+def test_list_query_matches_arabic_substring(eng):
+    _mk(eng, "تمرين الشمال", "Exercise South", "مراقبة جوية")
+    with session_scope(eng) as s:
+        r = ProjectsRepo(s)
+        assert [p.name for p in r.list(query="الشمال")] == ["تمرين الشمال"]
+        assert [p.name for p in r.list(query="exercise")] == ["Exercise South"]
+        assert [p.name for p in r.list(query="100%_")] == []
+        assert len(r.list(query="")) == 3
+
+
+def test_rename_validates(eng):
+    [pid] = _mk(eng, "old")
+    with session_scope(eng) as s:
+        r = ProjectsRepo(s)
+        with pytest.raises(InvalidParams):
+            r.rename(pid, "   ")
+        with pytest.raises(InvalidParams):
+            r.rename(pid, "x" * 201)
+        p = r.rename(pid, "  جديد ")
+        assert p.name == "جديد"
+
+
+def test_archive_hides_from_default_list(eng):
+    a, b = _mk(eng, "a", "b")
+    with session_scope(eng) as s:
+        r = ProjectsRepo(s)
+        assert r.set_archived(a, True).status == "archived"
+        assert [p.id for p in r.list()] == [b]
+        assert [p.id for p in r.list(status="archived")] == [a]
+        assert {p.id for p in r.list(status="all")} == {a, b}
+        assert {p.id for p in r.list(include_archived=True)} == {a, b}
+        assert r.set_archived(a, False).status == "active"
+
+
+def test_get_unknown_returns_not_found(eng):
+    with session_scope(eng) as s:
+        with pytest.raises(EngineError) as e:
+            ProjectsRepo(s).get(str(uuid.uuid4()))
+        assert e.value.code == "NOT_FOUND"

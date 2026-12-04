@@ -13,6 +13,7 @@ describe('network filter', () => {
     expect(isAllowedRequestUrl('blob:app://ovi/123')).toBe(true);
     expect(isAllowedRequestUrl('devtools://devtools/bundled/x')).toBe(true);
     expect(isAllowedRequestUrl('not a url')).toBe(false);
+    expect(isAllowedRequestUrl('ovi-media://recording/3f0c2f8e-6a8b-4c55-9d2e-0b9f8f0b7a11/original')).toBe(true);
   });
 
   it('trusts only app://ovi senders', () => {
@@ -27,6 +28,7 @@ describe('network filter', () => {
     expect(CSP).toContain("default-src 'self' app:");
     expect(CSP).toContain("object-src 'none'");
     expect(CSP).not.toMatch(/https?:/);
+    expect(CSP).toContain("media-src 'self' blob: app: ovi-media:");
   });
 });
 

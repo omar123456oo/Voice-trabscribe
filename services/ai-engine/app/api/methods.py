@@ -1,23 +1,36 @@
 """RPC method registry."""
 
+import base64
+import binascii
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
 from sqlalchemy import Engine
 
 from app.api.rpc import RpcServer
-from app.core.errors import InvalidParams
+from app.audio import storage
+from app.audio.probe import probe
+from app.core.errors import EngineError, InvalidParams
 from app.database.engine import session_scope
 from app.database.repositories import settings as settings_repo
 from app.database.repositories.dashboard import dashboard_stats
 from app.database.repositories.projects import ProjectsRepo, project_to_dto
+from app.database.repositories.recordings import RecordingsRepo, recording_to_dto
+from app.processing.jobs import JobManager
+from app.projects import archive
+from app.recording.live import LiveRecordings
 from app.system import hardware
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
 class EngineContext:
     data_dir: Path
     db: Engine
+    jobs: JobManager
+    live: LiveRecordings
 
 
 def _optional_int(p: dict, key: str, default: int, lo: int, hi: int) -> int:
@@ -31,6 +44,13 @@ def _optional_bool(p: dict, key: str, default: bool) -> bool:
     v = p.get(key, default)
     if not isinstance(v, bool):
         raise InvalidParams(f"{key} must be a boolean")
+    return v
+
+
+def _required_str(p: dict, key: str, max_len: int = 4096) -> str:
+    v = p.get(key)
+    if not isinstance(v, str) or not v or len(v) > max_len:
+        raise InvalidParams(f"{key} is required")
     return v
 
 
@@ -49,8 +69,44 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     def projects_list(p: dict) -> list[dict]:
         limit = _optional_int(p, "limit", 50, 1, 500)
         include_archived = _optional_bool(p, "includeArchived", False)
+        query = p.get("query")
+        status = p.get("status")
+        if query is not None and (not isinstance(query, str) or len(query) > 200):
+            raise InvalidParams("query must be a string of at most 200 characters")
+        if status is not None and status not in ("active", "archived", "all"):
+            raise InvalidParams("status must be active, archived or all")
         with session_scope(ctx.db) as s:
-            return [project_to_dto(x) for x in ProjectsRepo(s).list(limit, include_archived)]
+            return [project_to_dto(x) for x in ProjectsRepo(s).list(limit, include_archived, query, status)]
+
+    def projects_get(p: dict) -> dict:
+        with session_scope(ctx.db) as s:
+            return project_to_dto(ProjectsRepo(s).get(_required_str(p, "id", 36)))
+
+    def projects_rename(p: dict) -> dict:
+        with session_scope(ctx.db) as s:
+            return project_to_dto(ProjectsRepo(s).rename(_required_str(p, "id", 36), p.get("name")))
+
+    def projects_set_archived(p: dict) -> dict:
+        archived = p.get("archived")
+        if not isinstance(archived, bool):
+            raise InvalidParams("archived must be true or false")
+        with session_scope(ctx.db) as s:
+            return project_to_dto(ProjectsRepo(s).set_archived(_required_str(p, "id", 36), archived))
+
+    def projects_delete(p: dict) -> dict:
+        pid = _required_str(p, "id", 36)
+        with session_scope(ctx.db) as s:
+            ProjectsRepo(s).get(pid)
+        ctx.live.discard_project(pid)
+        if not ctx.jobs.cancel_project(pid):
+            raise EngineError("BUSY", "A task of this project is still stopping. Try again in a moment.")
+        with session_scope(ctx.db) as s:
+            ProjectsRepo(s).delete(pid)
+        try:
+            storage.remove_tree(storage.project_dir(ctx.data_dir, pid))
+        except OSError:
+            log.exception("project %s deleted but its folder could not be removed", pid)
+        return {"ok": True}
 
     def stats(p: dict) -> dict:
         with session_scope(ctx.db) as s:
@@ -64,6 +120,108 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
         with session_scope(ctx.db) as s:
             return settings_repo.set_value(s, p.get("key"), p.get("value"))
 
+    def audio_probe(p: dict) -> dict:
+        path = Path(_required_str(p, "path"))
+        out: dict = {"fileName": path.name, "sizeBytes": path.stat().st_size if path.is_file() else 0}
+        try:
+            out.update(ok=True, info=probe(path).to_dto())
+        except EngineError as e:
+            out.update(ok=False, error={"code": e.code, "message": e.message})
+        return out
+
+    def recordings_list(p: dict) -> list[dict]:
+        pid = _required_str(p, "projectId", 36)
+        with session_scope(ctx.db) as s:
+            return [recording_to_dto(r) for r in RecordingsRepo(s).list(pid)]
+
+    def recordings_path(p: dict) -> dict:
+        rid = _required_str(p, "id", 36)
+        variant = p.get("variant", "original")
+        with session_scope(ctx.db) as s:
+            return {"path": RecordingsRepo(s).file_path(ctx.data_dir, rid, variant)}
+
+    def recordings_peaks(p: dict) -> dict:
+        import json
+
+        rid = _required_str(p, "id", 36)
+        with session_scope(ctx.db) as s:
+            path = RecordingsRepo(s).file_path(ctx.data_dir, rid, "peaks")
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+
+    def audio_import(p: dict) -> list[dict]:
+        pid = _required_str(p, "projectId", 36)
+        paths = p.get("paths")
+        if not isinstance(paths, list) or not 1 <= len(paths) <= 50 or not all(isinstance(x, str) and x for x in paths):
+            raise InvalidParams("paths must be a list of 1 to 50 file paths")
+        with session_scope(ctx.db) as s:
+            ProjectsRepo(s).get(pid)
+        return [ctx.jobs.submit("import_audio", pid, {"sourcePath": path}) for path in paths]
+
+    def jobs_list(p: dict) -> list[dict]:
+        pid = p.get("projectId")
+        status = p.get("status")
+        if pid is not None and not isinstance(pid, str):
+            raise InvalidParams("projectId must be a string")
+        if status is not None and status not in ("queued", "running", "completed", "failed", "cancelled"):
+            raise InvalidParams("invalid status")
+        return ctx.jobs.list(pid, status, _optional_int(p, "limit", 100, 1, 500))
+
+    def jobs_cancel(p: dict) -> dict:
+        return ctx.jobs.cancel(_required_str(p, "id", 36))
+
+    def start_live(p: dict) -> dict:
+        pid = _required_str(p, "projectId", 36)
+        rate = _optional_int(p, "sampleRate", 0, 8000, 192000)
+        channels = _optional_int(p, "channels", 1, 1, 1)
+        return ctx.live.start(pid, rate, channels)
+
+    def append_live(p: dict) -> dict:
+        rid = _required_str(p, "recordingId", 36)
+        seq = _optional_int(p, "seq", -1, 0, 2**31)
+        try:
+            pcm = base64.b64decode(_required_str(p, "pcm", 4 * 1024 * 1024), validate=True)
+        except binascii.Error:
+            raise InvalidParams("pcm must be base64") from None
+        return {"bytes": ctx.live.append(rid, seq, pcm)}
+
+    def finish_live(p: dict) -> dict:
+        return ctx.live.finish(_required_str(p, "recordingId", 36))
+
+    def discard_live(p: dict) -> dict:
+        ctx.live.discard(_required_str(p, "recordingId", 36))
+        return {"ok": True}
+
+    server.register("recordings.start_live", start_live)
+    server.register("recordings.append", append_live)
+    server.register("recordings.finish_live", finish_live)
+    server.register("recordings.discard_live", discard_live)
+
+    def projects_export(p: dict) -> dict:
+        pid = _required_str(p, "projectId", 36)
+        dest = archive.validate_dest(p.get("destPath"))
+        with session_scope(ctx.db) as s:
+            ProjectsRepo(s).get(pid)
+        return ctx.jobs.submit("export_project", pid, {"destPath": str(dest)})
+
+    def projects_restore(p: dict) -> dict:
+        path = Path(_required_str(p, "archivePath"))
+        if not path.is_file():
+            raise EngineError("FILE_NOT_FOUND", "The backup file was not found")
+        return ctx.jobs.submit("restore_project", None, {"archivePath": str(path)})
+
+    server.register("projects.export", projects_export)
+    server.register("projects.restore", projects_restore)
+    server.register("projects.get", projects_get)
+    server.register("projects.rename", projects_rename)
+    server.register("projects.set_archived", projects_set_archived)
+    server.register("projects.delete", projects_delete)
+    server.register("audio.import", audio_import)
+    server.register("jobs.list", jobs_list)
+    server.register("jobs.cancel", jobs_cancel)
+    server.register("audio.probe", audio_probe)
+    server.register("recordings.list", recordings_list)
+    server.register("recordings.path", recordings_path)
+    server.register("recordings.peaks", recordings_peaks)
     server.register("system.shutdown", shutdown)
     server.register("projects.create", projects_create)
     server.register("projects.list", projects_list)

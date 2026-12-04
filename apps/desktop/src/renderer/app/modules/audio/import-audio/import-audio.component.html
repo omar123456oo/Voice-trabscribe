@@ -1,0 +1,94 @@
+<header class="page-head">
+  <div>
+    <h1>{{ i18n.t('import.title') }}</h1>
+    <p class="lead">{{ i18n.t('import.lead') }}</p>
+  </div>
+</header>
+
+@if (projects()?.length === 0) {
+  <ovi-state-message icon="folder_off" [title]="i18n.t('recording.noProjectTitle')" [text]="i18n.t('import.noProjectText')"
+    data-testid="no-project">
+    <button type="button" class="btn btn--primary" (click)="openCreateProject()">{{ i18n.t('dashboard.createProject') }}</button>
+  </ovi-state-message>
+}
+
+<section class="panel toolbar">
+  <label class="field">
+    <span class="field__label">{{ i18n.t('recording.project') }}</span>
+    <select class="text-input" [value]="projectId()" (change)="projectId.set($any($event.target).value)"
+      [disabled]="!projects()?.length" data-testid="project-select">
+      @for (p of projects() ?? []; track p.id) {
+        <option [value]="p.id" [selected]="p.id === projectId()">{{ p.name }}</option>
+      }
+    </select>
+  </label>
+  <button type="button" class="btn btn--primary" (click)="pick()"
+    [disabled]="picking() || engine.status().state !== 'ready'" data-testid="pick-files">
+    <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>{{ i18n.t('import.choose') }}
+  </button>
+  <p class="hint">{{ i18n.t('import.formats') }}</p>
+</section>
+
+@if (error()) {
+  <ovi-state-message icon="error" tone="error" [text]="error()" data-testid="import-error" />
+}
+
+@if (candidates().length) {
+  <section class="panel">
+    <table class="data-table" data-testid="candidates">
+      <thead>
+        <tr>
+          <th><span class="visually-hidden">{{ i18n.t('import.select') }}</span></th>
+          <th>{{ i18n.t('audio.file') }}</th>
+          <th>{{ i18n.t('audio.format') }}</th>
+          <th>{{ i18n.t('audio.duration') }}</th>
+          <th>{{ i18n.t('audio.sampleRate') }}</th>
+          <th>{{ i18n.t('audio.channels') }}</th>
+          <th>{{ i18n.t('audio.size') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (c of candidates(); track c.token) {
+          <tr [class.bad]="!c.ok" [attr.data-ok]="c.ok">
+            <td>
+              <input type="checkbox" [checked]="selected().has(c.token)" [disabled]="!c.ok"
+                (change)="toggle(c.token, $any($event.target).checked)" [attr.aria-label]="c.fileName" />
+            </td>
+            <td>
+              <div class="name" dir="auto">{{ c.fileName }}</div>
+              @if (!c.ok) {
+                <div class="err" data-testid="candidate-error">{{ candidateError(c) }}</div>
+              }
+            </td>
+            @if (c.info; as info) {
+              <td>{{ info.format }} <span class="sub">{{ info.codec }}</span></td>
+              <td class="num" dir="ltr">{{ time(info.durationMs) }}</td>
+              <td class="num">{{ khz(info.sampleRate) }}</td>
+              <td>{{ channels(info.channels) }}</td>
+            } @else {
+              <td>–</td><td>–</td><td>–</td><td>–</td>
+            }
+            <td class="num">{{ size(c.sizeBytes) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <div class="actions">
+      <button type="button" class="btn btn--quiet" (click)="clear()">{{ i18n.t('projects.create.cancel') }}</button>
+      <button type="button" class="btn btn--primary" (click)="importSelected()"
+        [disabled]="!selectedCount() || !projectId() || importing()" data-testid="import-selected">
+        {{ i18n.t('import.importN', { n: selectedCount() }) }}
+      </button>
+    </div>
+  </section>
+}
+
+@if (started().length) {
+  <section class="panel">
+    <div class="started-head">
+      <h2>{{ i18n.t('import.started') }}</h2>
+      <a class="btn btn--quiet btn--sm" [routerLink]="['/projects', projectId()]">{{ i18n.t('import.openProject') }}</a>
+    </div>
+    <ovi-job-list [jobs]="started()" (cancel)="cancelJob($event)" />
+  </section>
+}

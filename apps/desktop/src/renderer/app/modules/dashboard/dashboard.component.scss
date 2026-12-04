@@ -62,3 +62,6 @@
   .gauge:nth-child(n + 4) { border-top: 1px solid var(--ovi-line); }
   .columns { grid-template-columns: 1fr; }
 }
+
+.gauge--link { color: inherit; text-decoration: none; &:hover { border-color: var(--ovi-line-strong); } &:focus-visible { outline: 2px solid var(--ovi-signal); outline-offset: 2px; } }
+a.projects__name { color: var(--ovi-ink); text-decoration: none; &:hover { text-decoration: underline; } }

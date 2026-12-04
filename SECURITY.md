@@ -16,10 +16,10 @@
 | `sandbox` | `true` |
 | `webSecurity` | `true` (default) |
 | Page origin | `app://ovi/` custom protocol; no `file://` page loads |
-| Content-Security-Policy | `default-src 'self' app:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: app:; connect-src 'self' app:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'` |
-| Network | Requests with schemes other than `app:`, `file:`, `data:`, `blob:`, `devtools:` are cancelled |
+| Content-Security-Policy | `default-src 'self' app:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob: app: ovi-media:; connect-src 'self' app: ovi-media:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` |
+| Network | Requests with schemes other than `app:`, `ovi-media:`, `file:`, `data:`, `blob:`, `devtools:`, `chrome-extension:` are cancelled |
 | Navigation | `will-navigate` denied; `window.open` denied; `<webview>` disabled |
-| Permissions | Only `media` (microphone, used from Phase 2) is granted; everything else is denied |
+| Permissions | Only `media` (microphone for live recording) is granted; everything else is denied |
 | Inline scripts | Forbidden by the CSP. Angular's critical-CSS inlining is turned off because it loads stylesheets through an inline `onload` handler (`angular.json` → `optimization.styles.inlineCritical: false`) |
 
 ## 3. IPC controls
@@ -37,17 +37,26 @@
 - Parameters are validated in each RPC method; invalid input returns JSON-RPC error `-32602`.
 - SQL uses SQLAlchemy parameter binding only.
 
-## 5. Data handling
+## 5. File access
 
-- Original audio is never modified or overwritten (enforced from Phase 2).
+- **Path tokens.** The renderer never receives or sends file paths. Files chosen in a native dialog are represented by random 192-bit tokens that expire after 10 minutes and work once. A compromised renderer therefore cannot make the engine read an arbitrary file.
+- **Media protocol.** `ovi-media://recording/<uuid>/<original|peaks>` accepts only a UUID and a fixed variant. The engine maps it to a path; main resolves symlinks with `realpath` and serves the file only if it is inside `<dataDir>/projects`. No CORS headers are sent.
+- **Backup restore.** Archive entries with absolute paths, `..`, empty or `.` segments, drive letters, backslashes, NUL bytes, symlink mode bits or unexpected top-level names are refused (`ARCHIVE_UNSAFE`) before anything is written. Declared sizes are checked against free disk space. Audio hashes must match. All IDs are replaced. Files are unpacked into a staging folder that is removed on any failure or cancel. Backups from a newer schema revision are refused.
+- **Export.** The destination comes from a native save dialog in main and must end in `.oviproj`; the file is written as `.part` and renamed only when complete.
+
+## 6. Data handling
+
+- Original audio is never modified or overwritten. Imports are copied (via `.part`, fsync, atomic rename) and set read-only; live recordings are set read-only when finished or recovered. Waveform peaks and later derived files are separate files.
+- Deleting a project removes its rows and its folder, including read-only originals, after a confirmation that names the project.
 - Logs are stored locally under `<dataDir>/logs`. Logs must not contain transcript text.
 
-## 6. Known gaps (Phase 1)
+## 7. Known gaps
 
 - Installer code signing: Phase 7.
 - Database encryption at rest: not in scope unless the owner requires it.
 - Model file integrity checks (SHA-256): Phase 3.
+- FFmpeg binaries are verified against the release checksum when fetched; the version is pinned at packaging time (Phase 7).
 
-## 7. Reporting
+## 8. Reporting
 
 Report security issues to the project owner directly. Do not open public issues for vulnerabilities.

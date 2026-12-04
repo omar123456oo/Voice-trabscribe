@@ -9,15 +9,15 @@ export const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "media-src 'self' blob: app:",
-  "connect-src 'self' app:",
+  "media-src 'self' blob: app: ovi-media:",
+  "connect-src 'self' app: ovi-media:",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
   "frame-ancestors 'none'",
 ].join('; ');
 
-const ALLOWED_SCHEMES = new Set(['app:', 'file:', 'data:', 'blob:', 'devtools:', 'chrome-extension:']);
+const ALLOWED_SCHEMES = new Set(['app:', 'file:', 'data:', 'blob:', 'devtools:', 'chrome-extension:', 'ovi-media:']);
 
 /** Offline enforcement: only local schemes may be requested. */
 export function isAllowedRequestUrl(url: string): boolean {

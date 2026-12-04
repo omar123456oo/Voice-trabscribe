@@ -57,13 +57,14 @@ class Recording(Base):
     size_bytes: Mapped[int | None] = mapped_column(Integer)
     sha256: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(16), nullable=False)
+    note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[str] = _ts()
 
 
 class ProcessingJob(Base):
     __tablename__ = "processing_jobs"
     id: Mapped[str] = _pk()
-    project_id: Mapped[str] = _fk("projects.id")
+    project_id: Mapped[str | None] = _fk("projects.id", nullable=True)
     recording_id: Mapped[str | None] = _fk("recordings.id", nullable=True)
     job_type: Mapped[str] = mapped_column(String(32), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued", index=True)
@@ -72,6 +73,7 @@ class ProcessingJob(Base):
     checkpoint_json: Mapped[str | None] = mapped_column(Text)
     error_message: Mapped[str | None] = mapped_column(Text)
     params_json: Mapped[str | None] = mapped_column(Text)
+    result_json: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[str] = _ts()
     started_at: Mapped[str | None] = mapped_column(String(32))
     finished_at: Mapped[str | None] = mapped_column(String(32))

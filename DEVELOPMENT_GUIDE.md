@@ -6,7 +6,7 @@
 |---|---|---|
 | Node.js | 22 or later | |
 | uv | 0.13 or later | Manages the Python 3.12 environment for the engine |
-| FFmpeg | any recent | Needed from Phase 2. Linux: `sudo apt install ffmpeg`. Windows: LGPL build |
+| FFmpeg | LGPL build n8.1 | `npm run ffmpeg:fetch` (or `node scripts/fetch-ffmpeg.mjs --platform win32`) downloads it into `vendor/ffmpeg/<platform>-x64/` and verifies its checksum. No system install needed. |
 
 Run `node scripts/check-env.mjs` to check.
 
@@ -27,6 +27,7 @@ models/  storage/            Local only, never committed
 |---|---|
 | `npm install` | Install Node dependencies for all workspaces |
 | `npm run engine:setup` | Create `services/ai-engine/.venv` with `uv sync` |
+| `npm run ffmpeg:fetch` | Download and verify the LGPL FFmpeg build for this platform |
 | `npm run dev` | Build and launch the app |
 | `npm test` | All unit tests |
 | `npm run e2e` | End-to-end tests with Playwright against the built app |
@@ -51,6 +52,10 @@ Build before running end-to-end tests: `npm run build`.
 |---|---|
 | `OVI_DATA_DIR` | Overrides the data directory (used by tests) |
 | `OVI_PYTHON` | Overrides the Python interpreter used to start the engine |
+| `OVI_FFMPEG_DIR` | Folder with `ffmpeg` and `ffprobe` (default: `vendor/ffmpeg/<platform>-x64` in development, `resources/ffmpeg` when packaged; the engine falls back to `PATH`) |
+| `OVI_DEVTOOLS` | `1` opens developer tools (also in packaged builds) |
+
+End-to-end tests replace the microphone with Chromium's generated test tone (`--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`, passed by Playwright only) and replace native file dialogs from the test (`app.evaluate`).
 
 ## 6. Offline test on Windows (manual, until Phase 7 automation)
 

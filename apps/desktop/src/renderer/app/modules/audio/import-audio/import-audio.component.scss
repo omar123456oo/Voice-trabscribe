@@ -1,0 +1,13 @@
+:host { display: block; }
+.panel, ovi-state-message { display: block; margin-top: 20px; }
+.toolbar { display: flex; align-items: flex-end; gap: 16px; padding: 16px 18px; flex-wrap: wrap; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 280px; }
+.field__label { font-size: 0.8125rem; font-weight: 600; color: var(--ovi-muted); }
+.hint { margin: 0 0 8px; color: var(--ovi-muted); font-size: 0.8125rem; }
+.name { font-weight: 600; word-break: break-word; }
+.sub { color: var(--ovi-muted); font-size: 0.8125rem; }
+.err { color: var(--ovi-error); font-size: 0.8125rem; }
+tr.bad td { background: var(--ovi-error-wash); }
+.actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px; border-top: 1px solid var(--ovi-line); }
+.started-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 12px 0; h2 { font-size: 1rem; margin: 0; } }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

@@ -43,6 +43,14 @@ export function resolveEnginePaths(
   return { pythonPath, engineDir };
 }
 
+/** FFmpeg directory passed to the engine as OVI_FFMPEG_DIR. */
+export function resolveFfmpegDir(isPackaged: boolean, env: NodeJS.ProcessEnv, info: PlatformInfo): string {
+  if (env.OVI_FFMPEG_DIR) return env.OVI_FFMPEG_DIR;
+  if (isPackaged) return join(info.resourcesPath, 'ffmpeg');
+  const platformDir = info.platform === 'win32' ? 'win32-x64' : 'linux-x64';
+  return join(resolve(info.appRoot, '..', '..'), 'vendor', 'ffmpeg', platformDir);
+}
+
 /** Supervises the Python engine child process: start, ready detection, restart policy, shutdown. */
 export class EngineProcess extends EventEmitter {
   private child: ChildProcessWithoutNullStreams | null = null;
@@ -139,7 +147,11 @@ export class EngineProcess extends EventEmitter {
     this.rpc = rpc;
 
     rpc.onNotification((method, params) => {
-      if (method !== 'engine.ready' || child !== this.child) return;
+      if (child !== this.child) return;
+      if (method !== 'engine.ready') {
+        this.emit('notification', method, params);
+        return;
+      }
       if (this.startupTimer) clearTimeout(this.startupTimer);
       const p = (params ?? {}) as { engineVersion?: unknown; schemaRevision?: unknown };
       this.setStatus({

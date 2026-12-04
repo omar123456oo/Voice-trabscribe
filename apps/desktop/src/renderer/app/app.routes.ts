@@ -1,4 +1,9 @@
 import { Routes } from '@angular/router';
+import { ImportAudioComponent } from './modules/audio/import-audio/import-audio.component';
+import { LiveRecordingComponent } from './modules/audio/live-recording/live-recording.component';
+import { ProcessingMonitorComponent } from './modules/jobs/processing-monitor.component';
+import { ProjectDetailComponent } from './modules/projects/project-detail/project-detail.component';
+import { ProjectListComponent } from './modules/projects/project-list/project-list.component';
 import { DashboardComponent } from './modules/dashboard/dashboard.component';
 import { PlannedScreenComponent } from './modules/placeholder/planned-screen.component';
 
@@ -13,6 +18,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: 'recording/new', icon: 'mic', titleKey: 'nav.newRecording' },
   { path: 'import', icon: 'upload_file', titleKey: 'nav.importAudio' },
   { path: 'projects', icon: 'folder', titleKey: 'nav.projects' },
+  { path: 'jobs', icon: 'pending_actions', titleKey: 'nav.jobs' },
   { path: 'transcription', icon: 'subtitles', titleKey: 'nav.transcription' },
   { path: 'speakers', icon: 'record_voice_over', titleKey: 'nav.speakers' },
   { path: 'topics', icon: 'topic', titleKey: 'nav.topics' },
@@ -28,9 +34,11 @@ const planned = (path: string, titleKey: string, phase: number) => ({
 
 export const routes: Routes = [
   { path: '', component: DashboardComponent, pathMatch: 'full' },
-  planned('recording/new', 'nav.newRecording', 2),
-  planned('import', 'nav.importAudio', 2),
-  planned('projects', 'nav.projects', 2),
+  { path: 'recording/new', component: LiveRecordingComponent },
+  { path: 'import', component: ImportAudioComponent },
+  { path: 'projects', component: ProjectListComponent },
+  { path: 'projects/:id', component: ProjectDetailComponent },
+  { path: 'jobs', component: ProcessingMonitorComponent },
   planned('transcription', 'nav.transcription', 3),
   planned('speakers', 'nav.speakers', 4),
   planned('topics', 'nav.topics', 5),

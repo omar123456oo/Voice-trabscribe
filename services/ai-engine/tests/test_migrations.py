@@ -10,9 +10,19 @@ from app.database.engine import db_path, init_database, schema_revision, session
 from app.database.models import Base, Project, Recording
 
 EXPECTED_TABLES = {
-    "projects", "recordings", "processing_jobs", "transcript_segments", "speakers",
-    "speaker_role_assignments", "topics", "topic_segments", "topic_summaries",
-    "generated_reports", "app_settings", "model_registry", "processing_logs",
+    "projects",
+    "recordings",
+    "processing_jobs",
+    "transcript_segments",
+    "speakers",
+    "speaker_role_assignments",
+    "topics",
+    "topic_segments",
+    "topic_summaries",
+    "generated_reports",
+    "app_settings",
+    "model_registry",
+    "processing_logs",
 }
 
 
@@ -38,7 +48,7 @@ def test_upgrade_twice_is_idempotent_and_keeps_rows(tmp_path):
     eng = init_database(tmp_path)
     with session_scope(eng) as s:
         assert [p.name for p in s.query(Project).all()] == ["keep me"]
-    assert schema_revision(eng) == "0001"
+    assert schema_revision(eng) == "0002"
     eng.dispose()
 
 
@@ -54,8 +64,15 @@ def test_foreign_keys_enforced(tmp_path):
     eng = init_database(tmp_path)
     with pytest.raises(IntegrityError):
         with session_scope(eng) as s:
-            s.add(Recording(project_id="00000000-0000-4000-8000-000000000000", source="import",
-                            original_path="x.wav", file_name="x.wav", status="imported"))
+            s.add(
+                Recording(
+                    project_id="00000000-0000-4000-8000-000000000000",
+                    source="import",
+                    original_path="x.wav",
+                    file_name="x.wav",
+                    status="imported",
+                )
+            )
     eng.dispose()
 
 
@@ -74,8 +91,7 @@ def test_cascade_delete_project_removes_recordings(tmp_path):
         p = Project(name="p")
         s.add(p)
         s.flush()
-        s.add(Recording(project_id=p.id, source="import", original_path="a.wav", file_name="a.wav",
-                        status="imported"))
+        s.add(Recording(project_id=p.id, source="import", original_path="a.wav", file_name="a.wav", status="imported"))
     with session_scope(eng) as s:
         s.delete(s.query(Project).one())
     with session_scope(eng) as s:
