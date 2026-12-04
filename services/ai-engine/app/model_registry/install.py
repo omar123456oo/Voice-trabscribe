@@ -97,9 +97,10 @@ def install_from_directory(db: Engine, data_dir: Path, src_dir: Path) -> dict:
     kind = str(manifest["kind"])
     name = str(manifest["name"])
     version = str(manifest["version"])
-    dest = data_dir / "models" / kind / f"{name}-{version}"
+    rel_path = f"models/{kind}/{name}-{version}"
+    dest = data_dir / rel_path
     if dest.exists():
-        raise _invalid(f"{name}-{version} is already installed")
+        raise EngineError("MODEL_ALREADY_INSTALLED", f"{name}-{version} is already installed")
 
     dest.mkdir(parents=True)
     try:
@@ -116,7 +117,7 @@ def install_from_directory(db: Engine, data_dir: Path, src_dir: Path) -> dict:
             kind=kind,
             name=name,
             version=version,
-            path=str(dest),
+            path=rel_path,
             sha256=str(manifest["sha256"]),
             size_bytes=int(manifest["sizeBytes"]),
             licence=str(manifest["licence"]),

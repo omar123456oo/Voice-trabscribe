@@ -67,10 +67,14 @@ class ModelRegistryRepo:
             raise EngineError("NOT_FOUND", "Model not found")
         return m
 
-    def delete(self, model_id: str) -> None:
-        """Delete the row, then its installed directory and (if left empty) its kind folder."""
+    def delete(self, model_id: str, data_dir: Path) -> None:
+        """Delete the row, then its installed directory and (if left empty) its kind folder.
+
+        `path` is stored relative to `data_dir` (same convention as
+        `recordings.original_path`), so the absolute directory is resolved here.
+        """
         m = self.get(model_id)
-        model_dir = Path(m.path)
+        model_dir = Path(data_dir) / m.path
         self.s.delete(m)
         self.s.flush()
         if model_dir.exists():

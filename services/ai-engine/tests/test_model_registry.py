@@ -61,6 +61,8 @@ def test_install_verifies_and_registers(db, tmp_path):
     with session_scope(db) as s:
         [row] = ModelRegistryRepo(s).list()
         assert row.id == entry["id"]
+        assert row.path == f"models/asr/{entry['name']}-{entry['version']}"
+        assert not Path(row.path).is_absolute()
 
 
 def test_install_rejects_tampered_file_before_copying(db, tmp_path):
@@ -105,7 +107,7 @@ def test_remove_deletes_row_and_files(db, tmp_path):
         db, tmp_path / "data", _make_fake_package(tmp_path / "pkg2", files={"a.bin": b"x"})
     )
     with session_scope(db) as s:
-        ModelRegistryRepo(s).delete(entry["id"])
+        ModelRegistryRepo(s).delete(entry["id"], tmp_path / "data")
     assert not (tmp_path / "data" / "models" / "asr").exists()
     with session_scope(db) as s:
         assert ModelRegistryRepo(s).list() == []
@@ -117,7 +119,7 @@ def test_install_rejects_reinstall_of_same_name_version(db, tmp_path):
     src2 = _make_fake_package(tmp_path / "pkg3b", files={"a.bin": b"x"})
     with pytest.raises(EngineError) as e:
         install_from_directory(db, tmp_path / "data", src2)
-    assert e.value.code == "MODEL_PACKAGE_INVALID"
+    assert e.value.code == "MODEL_ALREADY_INSTALLED"
     with session_scope(db) as s:
         assert len(ModelRegistryRepo(s).list()) == 1
 

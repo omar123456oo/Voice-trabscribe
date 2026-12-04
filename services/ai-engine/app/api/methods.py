@@ -132,7 +132,7 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
 
     def models_remove(p: dict) -> dict:
         with session_scope(ctx.db) as s:
-            ModelRegistryRepo(s).delete(_required_str(p, "id", 36))
+            ModelRegistryRepo(s).delete(_required_str(p, "id", 36), ctx.data_dir)
         return {"ok": True}
 
     def models_recommended(p: dict) -> dict:
