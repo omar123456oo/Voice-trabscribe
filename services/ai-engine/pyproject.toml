@@ -7,10 +7,13 @@ dependencies = [
     "sqlalchemy>=2.0,<3",
     "alembic>=1.13,<2",
     "psutil>=6,<8",
+    "faster-whisper>=1.2.1",
+    "numpy>=2.5.5",
 ]
 
 [dependency-groups]
 dev = [
+    "jiwer>=4.0.0",
     "pytest>=8",
     "ruff>=0.6",
 ]
