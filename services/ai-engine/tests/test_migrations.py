@@ -38,7 +38,7 @@ def test_upgrade_twice_is_idempotent_and_keeps_rows(tmp_path):
     eng = init_database(tmp_path)
     with session_scope(eng) as s:
         assert [p.name for p in s.query(Project).all()] == ["keep me"]
-    assert schema_revision(eng) == "0001"
+    assert schema_revision(eng) == "0002"
     eng.dispose()
 
 

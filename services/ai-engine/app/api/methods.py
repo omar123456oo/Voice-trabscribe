@@ -6,11 +6,13 @@ from pathlib import Path
 from sqlalchemy import Engine
 
 from app.api.rpc import RpcServer
-from app.core.errors import InvalidParams
+from app.audio.probe import probe
+from app.core.errors import EngineError, InvalidParams
 from app.database.engine import session_scope
 from app.database.repositories import settings as settings_repo
 from app.database.repositories.dashboard import dashboard_stats
 from app.database.repositories.projects import ProjectsRepo, project_to_dto
+from app.database.repositories.recordings import RecordingsRepo, recording_to_dto
 from app.system import hardware
 
 
@@ -31,6 +33,13 @@ def _optional_bool(p: dict, key: str, default: bool) -> bool:
     v = p.get(key, default)
     if not isinstance(v, bool):
         raise InvalidParams(f"{key} must be a boolean")
+    return v
+
+
+def _required_str(p: dict, key: str, max_len: int = 4096) -> str:
+    v = p.get(key)
+    if not isinstance(v, str) or not v or len(v) > max_len:
+        raise InvalidParams(f"{key} is required")
     return v
 
 
@@ -64,6 +73,38 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
         with session_scope(ctx.db) as s:
             return settings_repo.set_value(s, p.get("key"), p.get("value"))
 
+    def audio_probe(p: dict) -> dict:
+        path = Path(_required_str(p, "path"))
+        out: dict = {"fileName": path.name, "sizeBytes": path.stat().st_size if path.is_file() else 0}
+        try:
+            out.update(ok=True, info=probe(path).to_dto())
+        except EngineError as e:
+            out.update(ok=False, error={"code": e.code, "message": e.message})
+        return out
+
+    def recordings_list(p: dict) -> list[dict]:
+        pid = _required_str(p, "projectId", 36)
+        with session_scope(ctx.db) as s:
+            return [recording_to_dto(r) for r in RecordingsRepo(s).list(pid)]
+
+    def recordings_path(p: dict) -> dict:
+        rid = _required_str(p, "id", 36)
+        variant = p.get("variant", "original")
+        with session_scope(ctx.db) as s:
+            return {"path": RecordingsRepo(s).file_path(ctx.data_dir, rid, variant)}
+
+    def recordings_peaks(p: dict) -> dict:
+        import json
+
+        rid = _required_str(p, "id", 36)
+        with session_scope(ctx.db) as s:
+            path = RecordingsRepo(s).file_path(ctx.data_dir, rid, "peaks")
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+
+    server.register("audio.probe", audio_probe)
+    server.register("recordings.list", recordings_list)
+    server.register("recordings.path", recordings_path)
+    server.register("recordings.peaks", recordings_peaks)
     server.register("system.shutdown", shutdown)
     server.register("projects.create", projects_create)
     server.register("projects.list", projects_list)

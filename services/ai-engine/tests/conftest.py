@@ -62,3 +62,29 @@ def engine(tmp_path):
     assert ready["method"] == "engine.ready", ready
     yield e
     e.close()
+
+
+# ---- audio fixtures (generated with the project's FFmpeg) ----
+from app.audio import ffmpeg as _ff  # noqa: E402
+
+
+def _gen(args: list[str]) -> None:
+    r = _ff.run_ffmpeg(["-v", "error", "-y", *args], timeout=60)
+    assert r.returncode == 0, r.stderr
+
+
+@pytest.fixture(scope="session")
+def audio_fixtures(tmp_path_factory):
+    if _ff.locate() is None:
+        pytest.skip("FFmpeg not available (run node scripts/fetch-ffmpeg.mjs)")
+    d = tmp_path_factory.mktemp("audio fixtures")
+    _gen(["-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-ar", "16000", str(d / "tone.wav")])
+    _gen(["-i", str(d / "tone.wav"), str(d / "tone.mp3")])
+    _gen(["-i", str(d / "tone.wav"), "-c:a", "aac", str(d / "tone.m4a")])
+    _gen(["-i", str(d / "tone.wav"), str(d / "tone.flac")])
+    _gen(["-f", "lavfi", "-i", "sine=frequency=300:duration=2", "-ar", "44100", "-ac", "2", str(d / "stereo_44k.wav")])
+    _gen(["-f", "lavfi", "-i", "testsrc=duration=1:size=64x64", "-c:v", "mpeg4", str(d / "silence_video.mp4")])
+    (d / "fake.mp3").write_text("this is not audio", encoding="utf-8")
+    (d / "empty.wav").write_bytes(b"")
+    (d / "truncated.mp3").write_bytes((d / "tone.mp3").read_bytes()[:300])
+    return d
