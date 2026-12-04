@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EngineStatusDto } from '@ovi/shared-contracts';
+import { IPC_CHANNELS, type EngineStatusDto } from '@ovi/shared-contracts';
 import { registerIpc, type EngineLike, type IpcMainLike } from '../src/main/ipc/register-ipc';
 import { EngineRpcError } from '../src/main/engine/engine-client';
 
@@ -33,9 +33,7 @@ function setup(callImpl: (m: string, p: unknown) => Promise<unknown> = async () 
 describe('registerIpc', () => {
   it('registers exactly the allowlisted channels', () => {
     const { handlers } = setup();
-    expect([...handlers.keys()].sort()).toEqual(
-      ['dashboard:stats', 'projects:create', 'projects:list', 'settings:get', 'settings:set', 'system:info', 'system:status'].sort(),
-    );
+    expect([...handlers.keys()].sort()).toEqual([...IPC_CHANNELS].sort());
   });
 
   it('ipc rejects invalid payload without calling engine', async () => {

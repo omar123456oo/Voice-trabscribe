@@ -8,10 +8,26 @@ export const IPC_CHANNELS = [
   'dashboard:stats',
   'settings:get',
   'settings:set',
+  'projects:get',
+  'projects:rename',
+  'projects:set-archived',
+  'projects:delete',
+  'projects:export',
+  'projects:restore',
+  'audio:pick-files',
+  'audio:import',
+  'recordings:list',
+  'recordings:peaks',
+  'recording:start',
+  'recording:append',
+  'recording:finish',
+  'recording:discard',
+  'jobs:list',
+  'jobs:cancel',
 ] as const;
 export type IpcChannel = (typeof IPC_CHANNELS)[number];
 
-export const IPC_EVENTS = ['engine:status-changed'] as const;
+export const IPC_EVENTS = ['engine:status-changed', 'jobs:updated'] as const;
 export type IpcEvent = (typeof IPC_EVENTS)[number];
 
 export function isIpcChannel(x: unknown): x is IpcChannel {

@@ -1,6 +1,8 @@
 import {
   ENGINE_METHOD,
   IPC_CHANNELS,
+  MAIN_HANDLED_CHANNELS,
+  type MainHandledChannel,
   ipcContract,
   type EngineStatusDto,
   type IpcChannel,
@@ -59,12 +61,17 @@ async function handle(
     return { ok: true, data: engine.status() };
   }
 
+  if ((MAIN_HANDLED_CHANNELS as readonly string[]).includes(channel)) {
+    return fail('NOT_SUPPORTED', `${channel} is not available yet`);
+  }
+  const method = ENGINE_METHOD[channel as Exclude<IpcChannel, MainHandledChannel>];
+
   if (engine.status().state !== 'ready') {
     return fail('ENGINE_UNAVAILABLE', 'The AI engine is not running');
   }
 
   try {
-    const raw = await engine.client().call(ENGINE_METHOD[channel], req.data);
+    const raw = await engine.client().call(method, req.data);
     const res = contract.response.safeParse(raw);
     if (!res.success) {
       log('error', `engine returned invalid data for ${channel}: ${res.error.message}`);

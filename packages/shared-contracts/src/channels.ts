@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import {
+  audioCandidateSchema,
+  jobSchema,
+  jobStatusSchema,
+  peaksSchema,
+  recordingSchema,
   dashboardStatsSchema,
   engineStatusSchema,
   projectSchema,
@@ -14,6 +19,14 @@ export type { IpcChannel, IpcEvent } from './allowlist';
 import type { IpcChannel } from './allowlist';
 
 const empty = z.object({}).strict();
+const id = z.string().uuid();
+const byId = z.object({ id }).strict();
+const projectName = z.string().trim().min(1).max(200);
+const MAX_PCM_BYTES = 2 * 1024 * 1024;
+const pcmBytes = z
+  .custom<Uint8Array>((v) => v instanceof Uint8Array, { message: 'pcm must be bytes' })
+  .refine((v) => v.byteLength > 0 && v.byteLength % 2 === 0, 'pcm must be 16-bit samples')
+  .refine((v) => v.byteLength <= MAX_PCM_BYTES, 'pcm chunk too large');
 
 export const ipcContract = {
   'system:status': {
@@ -35,10 +48,48 @@ export const ipcContract = {
       .object({
         limit: z.number().int().min(1).max(500).optional(),
         includeArchived: z.boolean().optional(),
+        query: z.string().trim().max(200).optional(),
+        status: z.enum(['active', 'archived', 'all']).optional(),
       })
       .strict(),
     response: z.array(projectSchema),
   },
+  'projects:get': { request: byId, response: projectSchema },
+  'projects:rename': { request: z.object({ id, name: projectName }).strict(), response: projectSchema },
+  'projects:set-archived': { request: z.object({ id, archived: z.boolean() }).strict(), response: projectSchema },
+  'projects:delete': { request: byId, response: z.object({ ok: z.literal(true) }) },
+  'projects:export': { request: byId, response: jobSchema.nullable() },
+  'projects:restore': { request: empty, response: jobSchema.nullable() },
+  'audio:pick-files': { request: empty, response: z.array(audioCandidateSchema) },
+  'audio:import': {
+    request: z.object({ projectId: id, tokens: z.array(z.string().min(16).max(128)).min(1).max(50) }).strict(),
+    response: z.array(jobSchema),
+  },
+  'recordings:list': { request: z.object({ projectId: id }).strict(), response: z.array(recordingSchema) },
+  'recordings:peaks': { request: byId, response: peaksSchema },
+  'recording:start': {
+    request: z
+      .object({ projectId: id, sampleRate: z.number().int().min(8000).max(192000), channels: z.literal(1) })
+      .strict(),
+    response: recordingSchema,
+  },
+  'recording:append': {
+    request: z.object({ recordingId: id, seq: z.number().int().min(0), pcm: pcmBytes }).strict(),
+    response: z.object({ bytes: z.number().int().nonnegative() }),
+  },
+  'recording:finish': { request: z.object({ recordingId: id }).strict(), response: recordingSchema },
+  'recording:discard': { request: z.object({ recordingId: id }).strict(), response: z.object({ ok: z.literal(true) }) },
+  'jobs:list': {
+    request: z
+      .object({
+        projectId: id.optional(),
+        status: jobStatusSchema.optional(),
+        limit: z.number().int().min(1).max(500).optional(),
+      })
+      .strict(),
+    response: z.array(jobSchema),
+  },
+  'jobs:cancel': { request: byId, response: jobSchema },
   'dashboard:stats': { request: empty, response: dashboardStatsSchema },
   'settings:get': { request: empty, response: settingsMapSchema },
   'settings:set': {
@@ -59,12 +110,34 @@ export interface IpcErrorBody {
 }
 export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: IpcErrorBody };
 
-/** Engine JSON-RPC method that serves each channel (system:status is answered by main). */
-export const ENGINE_METHOD: Record<Exclude<IpcChannel, 'system:status'>, string> = {
+/** Channels that main answers itself (dialogs, tokens, binary conversion) before calling the engine. */
+export const MAIN_HANDLED_CHANNELS = [
+  'system:status',
+  'audio:pick-files',
+  'audio:import',
+  'recording:append',
+  'projects:export',
+  'projects:restore',
+] as const satisfies readonly IpcChannel[];
+export type MainHandledChannel = (typeof MAIN_HANDLED_CHANNELS)[number];
+
+/** Engine JSON-RPC method for every pass-through channel. */
+export const ENGINE_METHOD: Record<Exclude<IpcChannel, MainHandledChannel>, string> = {
   'system:info': 'system.info',
   'projects:create': 'projects.create',
   'projects:list': 'projects.list',
   'dashboard:stats': 'dashboard.stats',
   'settings:get': 'settings.get',
   'settings:set': 'settings.set',
+  'projects:get': 'projects.get',
+  'projects:rename': 'projects.rename',
+  'projects:set-archived': 'projects.set_archived',
+  'projects:delete': 'projects.delete',
+  'recordings:list': 'recordings.list',
+  'recordings:peaks': 'recordings.peaks',
+  'recording:start': 'recordings.start_live',
+  'recording:finish': 'recordings.finish_live',
+  'recording:discard': 'recordings.discard_live',
+  'jobs:list': 'jobs.list',
+  'jobs:cancel': 'jobs.cancel',
 };

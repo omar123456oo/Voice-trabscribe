@@ -74,3 +74,69 @@ export const settingsMapSchema = z
   })
   .strict();
 export type SettingsMap = z.infer<typeof settingsMapSchema>;
+
+const isoString = z.string();
+const uuid = z.string().uuid();
+
+export const recordingStatusSchema = z.enum(['imported', 'recording', 'recovered', 'processing', 'processed', 'failed']);
+export const recordingSchema = z.object({
+  id: uuid,
+  projectId: uuid,
+  source: z.enum(['import', 'live']),
+  fileName: z.string(),
+  format: z.string().nullable(),
+  codec: z.string().nullable(),
+  durationMs: count.nullable(),
+  sampleRate: count.nullable(),
+  channels: count.nullable(),
+  sizeBytes: count.nullable(),
+  status: recordingStatusSchema,
+  note: z.string().nullable(),
+  createdAt: isoString,
+});
+export type RecordingDto = z.infer<typeof recordingSchema>;
+
+export const audioInfoSchema = z.object({
+  format: z.string(),
+  codec: z.string(),
+  durationMs: count,
+  sampleRate: count,
+  channels: count,
+});
+export type AudioInfoDto = z.infer<typeof audioInfoSchema>;
+
+export const errorBodySchema = z.object({ code: z.string(), message: z.string() });
+
+export const audioCandidateSchema = z.object({
+  token: z.string().min(16),
+  fileName: z.string(),
+  sizeBytes: count,
+  ok: z.boolean(),
+  error: errorBodySchema.optional(),
+  info: audioInfoSchema.optional(),
+});
+export type AudioCandidateDto = z.infer<typeof audioCandidateSchema>;
+
+export const jobTypeSchema = z.enum(['import_audio', 'export_project', 'restore_project']);
+export const jobStatusSchema = z.enum(['queued', 'running', 'completed', 'failed', 'cancelled']);
+export const jobSchema = z.object({
+  id: uuid,
+  projectId: uuid.nullable(),
+  recordingId: uuid.nullable(),
+  jobType: jobTypeSchema,
+  status: jobStatusSchema,
+  progress: z.number().min(0).max(1),
+  stage: z.string().nullable(),
+  errorMessage: z.string().nullable(),
+  createdAt: isoString,
+  startedAt: isoString.nullable(),
+  finishedAt: isoString.nullable(),
+});
+export type JobDto = z.infer<typeof jobSchema>;
+
+export const peaksSchema = z.object({
+  recordingId: uuid,
+  samplesPerSecond: z.number().int().positive(),
+  peaks: z.array(z.number().min(0).max(1)),
+});
+export type PeaksDto = z.infer<typeof peaksSchema>;
