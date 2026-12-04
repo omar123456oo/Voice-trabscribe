@@ -15,6 +15,7 @@ from pathlib import Path
 from sqlalchemy import Engine, select
 
 from app.audio import peaks, storage
+from app.audio.probe import probe
 from app.audio.wav import WavAppender, repair_header
 from app.core.errors import EngineError
 from app.database.engine import session_scope
@@ -37,7 +38,12 @@ def _free(path: Path) -> int:
 
 
 def _finalise(db: Engine, data_dir: Path, recording_id: str, duration_ms: int, status: str, note: str | None) -> None:
-    """Make the file read-only, store its hash and size, compute peaks, set the final status."""
+    """Make the file read-only, store its hash and size, check it decodes, compute peaks, set the final status.
+
+    The same validation used for imports (`probe`) is run here so a recording is never silently marked
+    usable when the written file is actually damaged; a failed check overrides `status`/`note` with 'failed'
+    and the reason, regardless of what the caller asked for.
+    """
     with session_scope(db) as s:
         rec = RecordingsRepo(s).get(recording_id)
         path = Path(data_dir) / rec.original_path
@@ -45,10 +51,15 @@ def _finalise(db: Engine, data_dir: Path, recording_id: str, duration_ms: int, s
     digest = storage.sha256_file(path)
     storage.make_read_only(path)
     try:
-        pk = peaks.compute(path, duration_ms)
-        peaks.write(storage.peaks_path(data_dir, project_id, recording_id), recording_id, pk)
+        probe(path)
     except EngineError as e:
-        log.warning("peaks for recording %s failed: %s", recording_id, e.message)
+        status, note = "failed", e.message
+    else:
+        try:
+            pk = peaks.compute(path, duration_ms)
+            peaks.write(storage.peaks_path(data_dir, project_id, recording_id), recording_id, pk)
+        except EngineError as e:
+            log.warning("peaks for recording %s failed: %s", recording_id, e.message)
     with session_scope(db) as s:
         rec = s.get(Recording, recording_id)
         rec.sha256 = digest

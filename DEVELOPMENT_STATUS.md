@@ -14,8 +14,8 @@
 | Validation | Each file is probed before import: format, codec, duration, sample rate, channels, size. Empty files, files without audio and damaged files (ffprobe failure, decode error in the first 30 s, or under 100 ms) are refused with a clear message |
 | Import | Native file dialog (up to 50 files), preview with metadata and per-file errors, import as background jobs. The original is copied via a temporary file, fsynced, renamed, made read-only and hashed (SHA-256). Disk space is checked first. Formats tested: WAV, MP3, M4A (AAC), FLAC |
 | Waveform | Peaks (50 per second) computed with FFmpeg and stored next to the audio |
-| Live recording | Microphone selection, level meter, timer, pause / resume (paused audio is not recorded), stop and save, discard with confirmation. Audio is written to disk chunk by chunk (fsync) at the device rate, 16-bit mono WAV |
-| Crash recovery | A recording interrupted by a crash or power loss is repaired at the next start and listed as "Recovered" with a note. Jobs interrupted by a crash are marked failed and their partial files removed |
+| Live recording | Microphone selection, level meter, timer, pause / resume (paused audio is not recorded), stop and save, discard with confirmation. Audio is written to disk chunk by chunk (fsync) at the device rate, 16-bit mono WAV. On stop, the same check used for imports (ffprobe + a 30 s decode check) runs on the finished file before it is marked "Ready"; a recording that fails the check is kept (the audio is never deleted) and marked "Failed" with the reason, instead of being silently accepted |
+| Crash recovery | A recording interrupted by a crash or power loss is repaired at the next start, checked the same way as a normal stop, and listed as "Recovered" if it passes or "Failed" if it does not. Jobs interrupted by a crash are marked failed and their partial files removed |
 | Playback | Player with waveform, click-to-seek, slider, speed 0.5×–2×, Space and arrow-key control. Streams over `ovi-media://` with byte ranges |
 | Background jobs | Persistent queue, one worker, live progress in the UI, cancel, error text. Processing screen lists all jobs |
 | Projects | List with search (Arabic and English), Active / Archived / All filter, rename, archive, delete with a confirmation that names the project (removes rows and files). Project page with recordings table, player and processing history |
@@ -66,7 +66,7 @@
 | Suite | Command | Result |
 |---|---|---|
 | Shared contracts | `npm run test:contracts` | 19 passed |
-| AI engine (pytest) | `npm run test:engine` | 113 passed |
+| AI engine (pytest) | `npm run test:engine` | 115 passed |
 | Electron main (vitest) | `npm run test:main -w apps/desktop` | 55 passed |
 | Renderer (Angular + vitest) | `npm run test:renderer -w apps/desktop` | 34 passed |
 | End-to-end, online | `npm run e2e` | 19 passed (4 consecutive full runs, no failures) |

@@ -110,6 +110,41 @@ def test_finish_live_marks_readonly_and_imported(env):
     assert e.value.code == "NOT_RECORDING"
 
 
+def test_finish_live_fails_check_when_recording_is_corrupt(env, monkeypatch):
+    """A recording that does not decode is marked 'failed', not silently 'imported'; the audio is kept."""
+    eng, data, pid = env
+    import app.recording.live as live_mod
+
+    live = LiveRecordings(eng, data)
+    rec = live.start(pid, RATE, 1)
+    live.append(rec["id"], 0, tone(300))
+    monkeypatch.setattr(live_mod, "probe", lambda path: (_ for _ in ()).throw(EngineError("CORRUPT_FILE", "boom")))
+    done = live.finish(rec["id"])
+    assert done["status"] == "failed"
+    assert done["note"] == "boom"
+    with session_scope(eng) as s:
+        r = s.get(Recording, rec["id"])
+        path = data / r.original_path
+    assert path.is_file()  # original audio is never removed, even when the check fails
+
+
+def test_startup_recovers_live_recording_fails_check_when_corrupt(env, monkeypatch):
+    eng, data, pid = env
+    import app.recording.live as live_mod
+
+    live = LiveRecordings(eng, data)
+    rec = live.start(pid, RATE, 1)
+    live.append(rec["id"], 0, tone(800))
+    for w in live._open.values():  # crash before closing
+        w._f.close()
+    monkeypatch.setattr(live_mod, "probe", lambda path: (_ for _ in ()).throw(EngineError("CORRUPT_FILE", "boom")))
+    recover_live_recordings(eng, data)
+    with session_scope(eng) as s:
+        r = s.get(Recording, rec["id"])
+        assert r.status == "failed"
+        assert r.note == "boom"
+
+
 def test_discard_live_removes_file_and_row(env):
     eng, data, pid = env
     live = LiveRecordings(eng, data)
