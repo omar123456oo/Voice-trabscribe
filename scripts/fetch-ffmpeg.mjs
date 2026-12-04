@@ -18,6 +18,11 @@ const ASSETS = {
 };
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log('Usage: node scripts/fetch-ffmpeg.mjs [--platform linux|win32]');
+  console.log('Downloads the LGPL FFmpeg build, verifies its SHA-256 and installs it in vendor/ffmpeg/<platform>-x64.');
+  process.exit(0);
+}
 const argIdx = process.argv.indexOf('--platform');
 const platform = argIdx > 0 ? process.argv[argIdx + 1] : process.platform;
 if (!(platform in ASSETS)) {

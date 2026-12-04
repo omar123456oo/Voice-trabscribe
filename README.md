@@ -26,6 +26,7 @@ Install and run:
 ```bash
 npm install
 npm run engine:setup     # creates services/ai-engine/.venv
+npm run ffmpeg:fetch     # downloads the LGPL FFmpeg build into vendor/ffmpeg (checksum verified)
 npm run dev              # builds and starts the desktop app
 ```
 

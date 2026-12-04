@@ -13,6 +13,7 @@
   "scripts": {
     "check-env": "node scripts/check-env.mjs",
     "engine:setup": "cd services/ai-engine && uv sync",
+    "ffmpeg:fetch": "node scripts/fetch-ffmpeg.mjs",
     "test:contracts": "npm test -w packages/shared-contracts",
     "test:engine": "cd services/ai-engine && uv run pytest -q",
     "test:desktop": "npm test -w apps/desktop",
