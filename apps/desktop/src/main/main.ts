@@ -1,0 +1,150 @@
+import { readFile } from 'node:fs/promises';
+import { mkdirSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
+import { app, BrowserWindow, ipcMain, Menu, protocol, session } from 'electron';
+import log from 'electron-log/main';
+import type { EngineStatusDto } from '@ovi/shared-contracts';
+import { EngineProcess, resolveEnginePaths } from './engine/engine-process';
+import { registerIpc } from './ipc/register-ipc';
+import { APP_ORIGIN, applySecurity, CSP, resolveAppFile } from './security';
+
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
+};
+
+// ---- data directories (must be decided before 'ready') ----
+const dataDir = process.env.OVI_DATA_DIR ? resolve(process.env.OVI_DATA_DIR) : app.getPath('userData');
+if (process.env.OVI_DATA_DIR) app.setPath('userData', join(dataDir, 'electron-profile'));
+const logDir = join(dataDir, 'logs');
+mkdirSync(logDir, { recursive: true });
+
+log.transports.file.resolvePathFn = () => join(logDir, 'main.log');
+log.transports.file.maxSize = 10 * 1024 * 1024;
+log.transports.console.level = app.isPackaged ? false : 'info';
+log.errorHandler.startCatching({ showDialog: false });
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+]);
+
+// A second launch must not start a second engine on the same database: it hands focus to
+// the first instance and exits.
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+}
+
+const rendererRoot = join(app.getAppPath(), 'dist', 'renderer', 'browser');
+const preloadPath = join(app.getAppPath(), 'dist', 'preload', 'preload.js');
+
+const enginePaths = resolveEnginePaths(app.isPackaged, process.env, {
+  platform: process.platform,
+  appRoot: app.getAppPath(),
+  resourcesPath: process.resourcesPath,
+});
+
+const engine = new EngineProcess({
+  ...enginePaths,
+  dataDir,
+  logDir,
+  onLog: (level, message) => log[level](`[engine] ${message}`),
+});
+
+let mainWindow: BrowserWindow | null = null;
+
+function broadcastStatus(status: EngineStatusDto): void {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('engine:status-changed', status);
+}
+
+function registerAppProtocol(): void {
+  protocol.handle('app', async (request) => {
+    const file = resolveAppFile(rendererRoot, request.url);
+    if (!file) return new Response('Not found', { status: 404 });
+    try {
+      const body = await readFile(file);
+      return new Response(body, {
+        headers: {
+          'Content-Type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream',
+          'Content-Security-Policy': CSP,
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    } catch {
+      return new Response('Not found', { status: 404 });
+    }
+  });
+}
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 1100,
+    minHeight: 700,
+    show: false,
+    title: 'Offline AI Voice Intelligence',
+    backgroundColor: '#0f172a',
+    webPreferences: {
+      preload: preloadPath,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      spellcheck: false,
+      devTools: !app.isPackaged || process.env.OVI_DEVTOOLS === '1',
+    },
+  });
+  applySecurity(session.defaultSession, mainWindow, (m) => log.warn(m));
+  mainWindow.once('ready-to-show', () => mainWindow?.show());
+  mainWindow.on('closed', () => (mainWindow = null));
+  if (process.env.OVI_DEVTOOLS === '1') mainWindow.webContents.openDevTools({ mode: 'detach' });
+  void mainWindow.loadURL(`${APP_ORIGIN}/index.html`);
+}
+
+app.on('web-contents-created', (_e, contents) => {
+  contents.on('will-attach-webview', (event) => event.preventDefault());
+});
+
+app.on('second-instance', () => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  }
+});
+
+app.whenReady().then(async () => {
+  if (!gotSingleInstanceLock) return;
+  Menu.setApplicationMenu(null);
+  registerAppProtocol();
+  registerIpc(ipcMain, engine, (level, m) => log[level](m));
+  engine.on('status', (s: EngineStatusDto) => {
+    log.info(`engine status: ${s.state}${s.message ? ` (${s.message})` : ''}`);
+    broadcastStatus(s);
+  });
+  log.info(`starting; data dir=${dataDir}; python=${enginePaths.pythonPath}`);
+  createWindow();
+  await engine.start();
+});
+
+let quitting = false;
+app.on('before-quit', (event) => {
+  if (quitting) return;
+  event.preventDefault();
+  quitting = true;
+  engine
+    .stop()
+    .catch((e) => log.error('engine stop failed', e))
+    .finally(() => app.quit());
+});
+
+app.on('window-all-closed', () => app.quit());

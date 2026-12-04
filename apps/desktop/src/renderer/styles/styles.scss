@@ -1,0 +1,68 @@
+@use '@angular/material' as mat;
+
+:root {
+  /* Operations-console palette: cool panel, slate rail, ATC-amber signal. */
+  --ovi-bg: #f4f6f7;
+  --ovi-surface: #ffffff;
+  --ovi-ink: #1b2430;
+  --ovi-muted: #56606c;
+  --ovi-line: #dfe4e8;
+  --ovi-line-strong: #b9c2ca;
+  --ovi-rail: #22313f;
+  --ovi-rail-ink: #c7d1da;
+  --ovi-rail-hover: #2e4152;
+  --ovi-signal: #e0a100;
+  --ovi-signal-ink: #8a6300;
+  --ovi-ok: #2e7d5b;
+  --ovi-error: #b3261e;
+  --ovi-error-wash: #fdf1f0;
+  --ovi-font: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+
+  color-scheme: light;
+  @include mat.theme((
+    color: (primary: mat.$orange-palette, tertiary: mat.$blue-palette),
+    typography: (plain-family: var(--ovi-font), brand-family: var(--ovi-font)),
+    density: 0,
+  ));
+}
+
+html[lang='ar'] { --ovi-font: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif; }
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: var(--ovi-font);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ovi-ink);
+  background: var(--ovi-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 { font-size: 1.625rem; line-height: 1.25; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
+.lead { margin: 4px 0 0; color: var(--ovi-muted); }
+
+:focus-visible { outline: 2px solid var(--ovi-signal); outline-offset: 2px; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-weight: 500;
+  font-size: 0.9375rem;
+  padding: 8px 14px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  .material-symbols-outlined { font-size: 20px; }
+  &:disabled { opacity: 0.45; cursor: not-allowed; }
+}
+.btn--primary { background: var(--ovi-signal); color: var(--ovi-ink); &:hover:not(:disabled) { background: #c98f00; } }
+.btn--quiet { background: transparent; color: var(--ovi-ink); border-color: var(--ovi-line-strong); &:hover:not(:disabled) { background: var(--ovi-bg); } }
+
+.ovi-snack-error { --mat-snack-bar-container-color: var(--ovi-error); }
+.ovi-snack-success { --mat-snack-bar-container-color: var(--ovi-rail); }

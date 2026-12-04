@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/app",
+    "lib": ["ES2022", "DOM"],
+    "types": [],
+    "declaration": false,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true,
+    "paths": {
+      "@ovi/shared-contracts": ["../../packages/shared-contracts/src/index.ts"]
+    }
+  },
+  "files": ["src/renderer/main.ts"],
+  "include": ["src/renderer/**/*.d.ts"],
+  "angularCompilerOptions": {
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true,
+    "strictTemplates": true,
+    "extendedDiagnostics": { "defaultCategory": "error" }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "offline-voice-intelligence",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline AI Voice Intelligence Desktop",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check-env": "node scripts/check-env.mjs",
+    "engine:setup": "cd services/ai-engine && uv sync",
+    "test:contracts": "npm test -w packages/shared-contracts",
+    "test:engine": "cd services/ai-engine && uv run pytest -q",
+    "test:desktop": "npm test -w apps/desktop",
+    "test": "npm run test:contracts && npm run test:engine && npm run test:desktop",
+    "build": "npm run build -w packages/shared-contracts && npm run build -w apps/desktop",
+    "dev": "npm run build && npm start -w apps/desktop",
+    "e2e": "npm run e2e -w apps/desktop"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "esbuild@0.25.12": true
+  }
+}

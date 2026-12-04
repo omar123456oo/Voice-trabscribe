@@ -1,0 +1,48 @@
+{
+  "name": "@ovi/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline AI Voice Intelligence Desktop",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build:main": "node esbuild.config.mjs",
+    "build": "npm run build:main && npm run build:renderer",
+    "start": "electron .",
+    "test": "npm run test:main && npm run test:renderer",
+    "typecheck": "tsc -p tsconfig.main.json",
+    "e2e": "playwright test",
+    "build:renderer": "ng build",
+    "test:main": "vitest run",
+    "test:renderer": "ng test --watch=false"
+  },
+  "dependencies": {
+    "@angular/cdk": "~20.2.0",
+    "@angular/common": "~20.3.0",
+    "@angular/compiler": "~20.3.0",
+    "@angular/core": "~20.3.0",
+    "@angular/forms": "~20.3.0",
+    "@angular/material": "~20.2.0",
+    "@angular/platform-browser": "~20.3.0",
+    "@angular/router": "~20.3.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.0",
+    "@ovi/shared-contracts": "0.1.0",
+    "electron-log": "^5.4.0",
+    "material-symbols": "^0.50.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.9.1",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@angular/build": "~20.3.0",
+    "@angular/cli": "~20.3.0",
+    "@angular/compiler-cli": "~20.3.0",
+    "@playwright/test": "^1.55.0",
+    "@types/node": "^22.0.0",
+    "electron": "^45.0.0",
+    "esbuild": "^0.25.0",
+    "jsdom": "^26.1.0",
+    "typescript": "~5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

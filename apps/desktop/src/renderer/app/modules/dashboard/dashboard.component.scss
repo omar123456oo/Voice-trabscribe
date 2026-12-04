@@ -1,0 +1,64 @@
+:host { display: grid; gap: 24px; }
+
+.gauges {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: var(--ovi-surface);
+  border: 1px solid var(--ovi-line);
+  border-radius: 6px;
+}
+.gauges--idle .gauge__value { color: var(--ovi-line-strong); }
+.gauge {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 18px 20px;
+  border-inline-start: 1px solid var(--ovi-line);
+  &:first-child { border-inline-start: 0; }
+}
+.gauge__value {
+  font-size: 2.25rem;
+  line-height: 1.1;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.gauge__label { font-weight: 500; }
+.gauge__sub { color: var(--ovi-muted); font-size: 0.8125rem; }
+.gauge--alert .gauge__value { color: var(--ovi-error); }
+
+.columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+.panel h2 { font-size: 1rem; font-weight: 600; margin: 0 0 12px; }
+
+.projects { list-style: none; margin: 0; padding: 0; background: var(--ovi-surface); border: 1px solid var(--ovi-line); border-radius: 6px; }
+.projects__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  border-top: 1px solid var(--ovi-line);
+  &:first-child { border-top: 0; }
+}
+.projects__icon { color: var(--ovi-signal-ink); font-size: 20px; }
+.projects__name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.projects__date { color: var(--ovi-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+
+.readiness { margin: 0; background: var(--ovi-surface); border: 1px solid var(--ovi-line); border-radius: 6px; }
+.readiness__row {
+  display: grid;
+  gap: 2px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--ovi-line);
+  &:first-child { border-top: 0; }
+  dt { font-weight: 600; font-size: 0.875rem; }
+  dd { margin: 0; color: var(--ovi-muted); }
+  dd.warn { color: var(--ovi-signal-ink); }
+}
+
+@media (max-width: 1240px) {
+  .gauges { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gauge:nth-child(4) { border-inline-start: 0; }
+  .gauge:nth-child(n + 4) { border-top: 1px solid var(--ovi-line); }
+  .columns { grid-template-columns: 1fr; }
+}

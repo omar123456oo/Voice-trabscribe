@@ -1,0 +1,30 @@
+[project]
+name = "ovi-ai-engine"
+version = "0.1.0"
+description = "Offline AI Voice Intelligence engine: JSON-RPC over stdio, SQLite storage, AI processing"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "sqlalchemy>=2.0,<3",
+    "alembic>=1.13,<2",
+    "psutil>=6,<8",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

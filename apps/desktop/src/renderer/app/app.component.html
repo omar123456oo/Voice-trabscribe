@@ -1,0 +1,46 @@
+<div class="shell" [class.shell--collapsed]="collapsed()">
+  <nav class="rail" [attr.aria-label]="i18n.t('app.name')">
+    <div class="rail__brand">
+      <span class="material-symbols-outlined rail__logo" aria-hidden="true">graphic_eq</span>
+      <span class="rail__name">{{ i18n.t('app.name') }}</span>
+    </div>
+    <ul class="rail__list">
+      @for (item of nav; track item.path) {
+        <li>
+          <a class="rail__link" [routerLink]="'/' + item.path" routerLinkActive="rail__link--active"
+            [routerLinkActiveOptions]="{ exact: item.path === '' }" [attr.title]="collapsed() ? i18n.t(item.titleKey) : null"
+            [attr.data-testid]="'nav-' + (item.path || 'dashboard')">
+            <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span>
+            <span class="rail__text">{{ i18n.t(item.titleKey) }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+    <button type="button" class="rail__collapse" (click)="collapsed.set(!collapsed())"
+      [attr.aria-label]="i18n.t(collapsed() ? 'nav.expand' : 'nav.collapse')" [attr.aria-expanded]="!collapsed()">
+      <span class="material-symbols-outlined rail__chevron" aria-hidden="true">left_panel_close</span>
+    </button>
+  </nav>
+
+  <div class="main">
+    <header class="topbar">
+      <p class="topbar__offline">
+        <span class="material-symbols-outlined" aria-hidden="true">cloud_off</span>
+        {{ i18n.t('app.offline') }}
+      </p>
+      <div class="topbar__end">
+        <div class="signal" [attr.data-state]="engine.status().state" role="status" data-testid="engine-status">
+          <span class="signal__bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="signal__label">{{ engineLabel() }}</span>
+        </div>
+        <button type="button" class="btn btn--quiet" (click)="toggleLang()" [attr.aria-label]="i18n.t('lang.switchLabel')"
+          data-testid="lang-toggle" [attr.lang]="i18n.lang() === 'ar' ? 'en' : 'ar'">
+          {{ i18n.t('lang.switchTo') }}
+        </button>
+      </div>
+    </header>
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+</div>
