@@ -87,6 +87,17 @@
         }
       </div>
       <div class="readiness__row">
+        <dt>{{ i18n.t('dashboard.audioTools') }}</dt>
+        @let ff = info()?.ffmpeg;
+        @if (ff && ff.available) {
+          <dd data-testid="audio-tools">{{ i18n.t('dashboard.audioToolsOk', { version: ff.version ?? '' }) }}</dd>
+        } @else if (ff) {
+          <dd class="warn" data-testid="audio-tools-missing">{{ i18n.t('dashboard.audioToolsMissing') }}</dd>
+        } @else {
+          <dd>–</dd>
+        }
+      </div>
+      <div class="readiness__row">
         <dt>{{ i18n.t('dashboard.storage') }}</dt>
         <dd data-testid="storage">
           @if (s) {

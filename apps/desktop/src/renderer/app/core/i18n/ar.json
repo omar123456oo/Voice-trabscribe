@@ -55,5 +55,8 @@
   "projects.create.failed": "لم يتم إنشاء المشروع: {message}",
   "common.plannedTitle": "غير متاح بعد",
   "common.plannedFor": "هذه الشاشة مخطط لها في المرحلة {phase}. لا يوجد هنا أي محتوى تجريبي، لذا تبقى فارغة حتى تُبنى الميزة.",
-  "common.backToDashboard": "العودة إلى لوحة المعلومات"
+  "common.backToDashboard": "العودة إلى لوحة المعلومات",
+  "dashboard.audioTools": "أدوات الصوت",
+  "dashboard.audioToolsOk": "FFmpeg {version} جاهز للاستيراد والتسجيل",
+  "dashboard.audioToolsMissing": "FFmpeg غير مثبت، لذلك لا يمكن استيراد الصوت. شغّل node scripts/fetch-ffmpeg.mjs."
 }

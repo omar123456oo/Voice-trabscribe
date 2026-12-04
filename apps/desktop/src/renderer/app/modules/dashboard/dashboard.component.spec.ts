@@ -16,12 +16,12 @@ const emptyStats: DashboardStatsDto = {
   recentProjects: [],
 };
 
-async function render(state: EngineStatusDto, stats: DashboardStatsDto = emptyStats) {
+async function render(state: EngineStatusDto, stats: DashboardStatsDto = emptyStats, ffmpeg: { available: boolean; version?: string } = { available: true, version: 'n8.1.4' }) {
   const status = signal<EngineStatusDto>(state);
   const restart = vi.fn().mockResolvedValue(undefined);
   const invoke = vi.fn().mockImplementation(async (ch: string) => {
     if (ch === 'dashboard:stats') return stats;
-    if (ch === 'system:info') return { os: 'Linux', cpuModel: 'CPU', cpuThreads: 4, ramTotalBytes: 8e9, ramAvailableBytes: 4e9, gpus: [], pythonVersion: '3.12.3' };
+    if (ch === 'system:info') return { os: 'Linux', cpuModel: 'CPU', cpuThreads: 4, ramTotalBytes: 8e9, ramAvailableBytes: 4e9, gpus: [], pythonVersion: '3.12.3', ffmpeg };
     throw new Error(`unexpected ${ch}`);
   });
   TestBed.configureTestingModule({
@@ -70,5 +70,15 @@ describe('DashboardComponent', () => {
     });
     expect(el.querySelector('[data-testid="recent-projects"]')?.textContent).toContain(name);
     expect(el.querySelector('[data-testid="metric-projects"]')?.textContent).toContain('1');
+  });
+
+  it('shows audio tools status from system info', async () => {
+    const { el } = await render({ state: 'ready' });
+    expect(el.querySelector('[data-testid="audio-tools"]')?.textContent).toContain('n8.1.4');
+  });
+
+  it('warns when FFmpeg is missing', async () => {
+    const { el } = await render({ state: 'ready' }, emptyStats, { available: false });
+    expect(el.querySelector('[data-testid="audio-tools-missing"]')).not.toBeNull();
   });
 });

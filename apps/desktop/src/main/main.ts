@@ -4,7 +4,7 @@ import { extname, join, resolve } from 'node:path';
 import { app, BrowserWindow, ipcMain, Menu, protocol, session } from 'electron';
 import log from 'electron-log/main';
 import type { EngineStatusDto } from '@ovi/shared-contracts';
-import { EngineProcess, resolveEnginePaths } from './engine/engine-process';
+import { EngineProcess, resolveEnginePaths, resolveFfmpegDir } from './engine/engine-process';
 import { registerIpc } from './ipc/register-ipc';
 import { APP_ORIGIN, applySecurity, CSP, resolveAppFile } from './security';
 
@@ -53,10 +53,12 @@ const enginePaths = resolveEnginePaths(app.isPackaged, process.env, {
   resourcesPath: process.resourcesPath,
 });
 
+const platformInfo = { platform: process.platform, appRoot: app.getAppPath(), resourcesPath: process.resourcesPath };
 const engine = new EngineProcess({
   ...enginePaths,
   dataDir,
   logDir,
+  env: { OVI_FFMPEG_DIR: resolveFfmpegDir(app.isPackaged, process.env, platformInfo) },
   onLog: (level, message) => log[level](`[engine] ${message}`),
 });
 

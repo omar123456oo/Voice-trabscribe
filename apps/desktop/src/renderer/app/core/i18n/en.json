@@ -55,5 +55,8 @@
   "projects.create.failed": "Project not created: {message}",
   "common.plannedTitle": "Not available yet",
   "common.plannedFor": "This screen is planned for Phase {phase}. Nothing here is simulated, so it stays empty until the feature is built.",
-  "common.backToDashboard": "Back to dashboard"
+  "common.backToDashboard": "Back to dashboard",
+  "dashboard.audioTools": "Audio tools",
+  "dashboard.audioToolsOk": "FFmpeg {version} ready for import and recording",
+  "dashboard.audioToolsMissing": "FFmpeg is missing, so audio cannot be imported. Run node scripts/fetch-ffmpeg.mjs."
 }

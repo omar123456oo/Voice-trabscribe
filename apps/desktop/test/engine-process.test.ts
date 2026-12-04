@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EngineStatusDto } from '@ovi/shared-contracts';
-import { EngineProcess, resolveEnginePaths } from '../src/main/engine/engine-process';
+import { EngineProcess, resolveEnginePaths, resolveFfmpegDir } from '../src/main/engine/engine-process';
 import { FAKE_ENGINE_DIR, PYTHON, waitFor } from './helpers';
 
 const procs: EngineProcess[] = [];
@@ -47,6 +47,21 @@ describe('resolveEnginePaths', () => {
     const r = resolveEnginePaths(true, {}, { platform: 'win32', appRoot: '/a', resourcesPath: '/res' });
     expect(r.engineDir).toBe(join('/res', 'engine'));
     expect(r.pythonPath).toBe(join('/res', 'engine', 'python', 'python.exe'));
+  });
+});
+
+describe('resolveFfmpegDir', () => {
+  it('dev uses repo vendor dir per platform', () => {
+    expect(resolveFfmpegDir(false, {}, { platform: 'linux', appRoot: '/repo/apps/desktop', resourcesPath: '/x' })).toBe(
+      join('/repo', 'vendor', 'ffmpeg', 'linux-x64'),
+    );
+    expect(resolveFfmpegDir(false, {}, { platform: 'win32', appRoot: '/repo/apps/desktop', resourcesPath: '/x' })).toBe(
+      join('/repo', 'vendor', 'ffmpeg', 'win32-x64'),
+    );
+  });
+  it('packaged uses resources/ffmpeg and env overrides', () => {
+    expect(resolveFfmpegDir(true, {}, { platform: 'win32', appRoot: '/a', resourcesPath: '/res' })).toBe(join('/res', 'ffmpeg'));
+    expect(resolveFfmpegDir(true, { OVI_FFMPEG_DIR: '/opt/ff' }, { platform: 'win32', appRoot: '/a', resourcesPath: '/res' })).toBe('/opt/ff');
   });
 });
 

@@ -10,6 +10,8 @@ import sys
 
 import psutil
 
+from app.audio import ffmpeg
+
 log = logging.getLogger(__name__)
 
 _TIMEOUT = 10
@@ -105,4 +107,5 @@ def system_info() -> dict:
         "ramAvailableBytes": int(mem.available),
         "gpus": detect_gpus(),
         "pythonVersion": platform.python_version(),
+        "ffmpeg": ffmpeg.status(),
     }

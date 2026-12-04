@@ -49,6 +49,7 @@ export const systemInfoSchema = z.object({
   ramAvailableBytes: count,
   gpus: z.array(gpuSchema),
   pythonVersion: z.string(),
+  ffmpeg: z.object({ available: z.boolean(), version: z.string().optional() }),
 });
 export type SystemInfoDto = z.infer<typeof systemInfoSchema>;
 

@@ -32,3 +32,4 @@ storage/**
 .superpowers/
 .env
 apps/desktop/out-tsc/
+vendor/
