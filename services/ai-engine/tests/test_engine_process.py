@@ -43,7 +43,14 @@ def test_shutdown_method_exits_cleanly(engine):
 def test_system_info_shape(engine):
     info = engine.call("system.info")["result"]
     assert set(info) == {
-        "os", "cpuModel", "cpuThreads", "ramTotalBytes", "ramAvailableBytes", "gpus", "pythonVersion", "ffmpeg",
+        "os",
+        "cpuModel",
+        "cpuThreads",
+        "ramTotalBytes",
+        "ramAvailableBytes",
+        "gpus",
+        "pythonVersion",
+        "ffmpeg",
     }
     assert info["cpuThreads"] >= 1
     assert info["ramTotalBytes"] > 0

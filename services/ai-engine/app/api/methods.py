@@ -13,6 +13,7 @@ from app.database.repositories import settings as settings_repo
 from app.database.repositories.dashboard import dashboard_stats
 from app.database.repositories.projects import ProjectsRepo, project_to_dto
 from app.database.repositories.recordings import RecordingsRepo, recording_to_dto
+from app.processing.jobs import JobManager
 from app.system import hardware
 
 
@@ -20,6 +21,7 @@ from app.system import hardware
 class EngineContext:
     data_dir: Path
     db: Engine
+    jobs: JobManager
 
 
 def _optional_int(p: dict, key: str, default: int, lo: int, hi: int) -> int:
@@ -101,6 +103,30 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
             path = RecordingsRepo(s).file_path(ctx.data_dir, rid, "peaks")
         return json.loads(Path(path).read_text(encoding="utf-8"))
 
+    def audio_import(p: dict) -> list[dict]:
+        pid = _required_str(p, "projectId", 36)
+        paths = p.get("paths")
+        if not isinstance(paths, list) or not 1 <= len(paths) <= 50 or not all(isinstance(x, str) and x for x in paths):
+            raise InvalidParams("paths must be a list of 1 to 50 file paths")
+        with session_scope(ctx.db) as s:
+            ProjectsRepo(s).get(pid)
+        return [ctx.jobs.submit("import_audio", pid, {"sourcePath": path}) for path in paths]
+
+    def jobs_list(p: dict) -> list[dict]:
+        pid = p.get("projectId")
+        status = p.get("status")
+        if pid is not None and not isinstance(pid, str):
+            raise InvalidParams("projectId must be a string")
+        if status is not None and status not in ("queued", "running", "completed", "failed", "cancelled"):
+            raise InvalidParams("invalid status")
+        return ctx.jobs.list(pid, status, _optional_int(p, "limit", 100, 1, 500))
+
+    def jobs_cancel(p: dict) -> dict:
+        return ctx.jobs.cancel(_required_str(p, "id", 36))
+
+    server.register("audio.import", audio_import)
+    server.register("jobs.list", jobs_list)
+    server.register("jobs.cancel", jobs_cancel)
     server.register("audio.probe", audio_probe)
     server.register("recordings.list", recordings_list)
     server.register("recordings.path", recordings_path)

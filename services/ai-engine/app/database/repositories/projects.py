@@ -3,7 +3,7 @@
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
-from app.core.errors import InvalidParams
+from app.core.errors import EngineError, InvalidParams
 from app.database.models import Project, utc_now
 
 NAME_MAX = 200
@@ -41,6 +41,12 @@ class ProjectsRepo:
         p = Project(name=name, description=description, status="active", created_at=now, updated_at=now)
         self.s.add(p)
         self.s.flush()
+        return p
+
+    def get(self, project_id: str) -> Project:
+        p = self.s.get(Project, project_id) if isinstance(project_id, str) else None
+        if p is None:
+            raise EngineError("NOT_FOUND", "Project not found")
         return p
 
     def list(self, limit: int = 50, include_archived: bool = False) -> list[Project]:

@@ -21,6 +21,7 @@ class EngineProc:
             encoding="utf-8",
         )
         self._next_id = 0
+        self.notifications: list[dict] = []
 
     def read_message(self) -> dict:
         line = self.proc.stdout.readline()
@@ -39,8 +40,23 @@ class EngineProc:
         self.send_raw(json.dumps(msg, ensure_ascii=False))
         while True:
             reply = self.read_message()
+            if "id" not in reply:
+                self.notifications.append(reply)
+                continue
             if reply.get("id") == self._next_id:
                 return reply
+
+    def wait_notification(self, pred, limit: int = 500) -> dict:
+        for n in self.notifications:
+            if pred(n):
+                return n
+        for _ in range(limit):
+            msg = self.read_message()
+            if "id" not in msg:
+                self.notifications.append(msg)
+                if pred(msg):
+                    return msg
+        raise AssertionError("notification not received")
 
     def close(self) -> int:
         if self.proc.poll() is None:

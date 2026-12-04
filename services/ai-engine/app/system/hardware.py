@@ -44,8 +44,15 @@ def _gpu_names() -> list[str]:
         ps = shutil.which("powershell")
         if not ps:
             return []
-        out = _run([ps, "-NoProfile", "-NonInteractive", "-Command",
-                    "Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name"])
+        out = _run(
+            [
+                ps,
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name",
+            ]
+        )
         if out is None:
             return []
         return [line.strip() for line in out.splitlines() if line.strip()]

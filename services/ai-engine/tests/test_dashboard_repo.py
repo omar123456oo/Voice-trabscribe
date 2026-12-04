@@ -34,12 +34,42 @@ def test_dashboard_stats_counts_jobs_by_status(eng, tmp_path):
             s.add(ProcessingJob(project_id=p.id, job_type="transcription", status=status))
         s.add(Recording(project_id=p.id, source="import", original_path="a", file_name="a", status="processed"))
         s.add(Recording(project_id=p.id, source="import", original_path="b", file_name="b", status="imported"))
-        s.add(ModelRegistryEntry(kind="asr", name="whisper-small", version="1", path="m", sha256="0" * 64,
-                                 size_bytes=1, licence="MIT", status="verified"))
-        s.add(ModelRegistryEntry(kind="vad", name="silero", version="5", path="v", sha256="1" * 64,
-                                 size_bytes=1, licence="MIT", status="installed"))
-        s.add(ModelRegistryEntry(kind="llm", name="bad", version="1", path="x", sha256="2" * 64,
-                                 size_bytes=1, licence="Apache-2.0", status="invalid"))
+        s.add(
+            ModelRegistryEntry(
+                kind="asr",
+                name="whisper-small",
+                version="1",
+                path="m",
+                sha256="0" * 64,
+                size_bytes=1,
+                licence="MIT",
+                status="verified",
+            )
+        )
+        s.add(
+            ModelRegistryEntry(
+                kind="vad",
+                name="silero",
+                version="5",
+                path="v",
+                sha256="1" * 64,
+                size_bytes=1,
+                licence="MIT",
+                status="installed",
+            )
+        )
+        s.add(
+            ModelRegistryEntry(
+                kind="llm",
+                name="bad",
+                version="1",
+                path="x",
+                sha256="2" * 64,
+                size_bytes=1,
+                licence="Apache-2.0",
+                status="invalid",
+            )
+        )
     with session_scope(eng) as s:
         st = dashboard_stats(s, tmp_path)
     assert st["jobs"] == {"queued": 2, "running": 1, "failed": 1, "completed": 3}
