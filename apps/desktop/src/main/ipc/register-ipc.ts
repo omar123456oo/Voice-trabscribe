@@ -169,6 +169,19 @@ async function handle(
   if (channel === 'audio:import' && deps) {
     return importFiles(engine, deps, req.data as { projectId: string; tokens: string[] }, log);
   }
+  if (channel === 'recording:append') {
+    // Audio bytes cannot travel through JSON-RPC as binary: send them base64-encoded.
+    const r = req.data as { recordingId: string; seq: number; pcm: Uint8Array };
+    const pcm = Buffer.from(r.pcm.buffer, r.pcm.byteOffset, r.pcm.byteLength).toString('base64');
+    return callEngine(
+      engine,
+      channel,
+      'recordings.append',
+      { recordingId: r.recordingId, seq: r.seq, pcm },
+      contract.response,
+      log,
+    );
+  }
   if ((MAIN_HANDLED_CHANNELS as readonly string[]).includes(channel)) {
     return fail('NOT_SUPPORTED', `${channel} is not available yet`);
   }

@@ -1,5 +1,7 @@
 """RPC method registry."""
 
+import base64
+import binascii
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,6 +16,7 @@ from app.database.repositories.dashboard import dashboard_stats
 from app.database.repositories.projects import ProjectsRepo, project_to_dto
 from app.database.repositories.recordings import RecordingsRepo, recording_to_dto
 from app.processing.jobs import JobManager
+from app.recording.live import LiveRecordings
 from app.system import hardware
 
 
@@ -22,6 +25,7 @@ class EngineContext:
     data_dir: Path
     db: Engine
     jobs: JobManager
+    live: LiveRecordings
 
 
 def _optional_int(p: dict, key: str, default: int, lo: int, hi: int) -> int:
@@ -124,6 +128,32 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     def jobs_cancel(p: dict) -> dict:
         return ctx.jobs.cancel(_required_str(p, "id", 36))
 
+    def start_live(p: dict) -> dict:
+        pid = _required_str(p, "projectId", 36)
+        rate = _optional_int(p, "sampleRate", 0, 8000, 192000)
+        channels = _optional_int(p, "channels", 1, 1, 1)
+        return ctx.live.start(pid, rate, channels)
+
+    def append_live(p: dict) -> dict:
+        rid = _required_str(p, "recordingId", 36)
+        seq = _optional_int(p, "seq", -1, 0, 2**31)
+        try:
+            pcm = base64.b64decode(_required_str(p, "pcm", 4 * 1024 * 1024), validate=True)
+        except binascii.Error:
+            raise InvalidParams("pcm must be base64") from None
+        return {"bytes": ctx.live.append(rid, seq, pcm)}
+
+    def finish_live(p: dict) -> dict:
+        return ctx.live.finish(_required_str(p, "recordingId", 36))
+
+    def discard_live(p: dict) -> dict:
+        ctx.live.discard(_required_str(p, "recordingId", 36))
+        return {"ok": True}
+
+    server.register("recordings.start_live", start_live)
+    server.register("recordings.append", append_live)
+    server.register("recordings.finish_live", finish_live)
+    server.register("recordings.discard_live", discard_live)
     server.register("audio.import", audio_import)
     server.register("jobs.list", jobs_list)
     server.register("jobs.cancel", jobs_cancel)

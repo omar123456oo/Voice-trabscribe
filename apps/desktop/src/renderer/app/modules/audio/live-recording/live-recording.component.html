@@ -1,0 +1,108 @@
+<header class="page-head">
+  <div>
+    <h1>{{ i18n.t('recording.title') }}</h1>
+    <p class="lead">{{ i18n.t('recording.lead') }}</p>
+  </div>
+</header>
+
+@if (loadError()) {
+  <ovi-state-message icon="error" tone="error" [text]="loadError()" data-testid="load-error">
+    <button type="button" class="btn btn--quiet" (click)="load()">{{ i18n.t('engine.retry') }}</button>
+  </ovi-state-message>
+}
+
+@if (projects()?.length === 0) {
+  <ovi-state-message icon="folder_off" [title]="i18n.t('recording.noProjectTitle')"
+    [text]="i18n.t('recording.noProjectText')" data-testid="no-project">
+    <button type="button" class="btn btn--primary" (click)="openCreateProject()">{{ i18n.t('dashboard.createProject') }}</button>
+  </ovi-state-message>
+}
+
+@if (rec.devices().length === 0) {
+  <ovi-state-message icon="mic_off" [title]="i18n.t('recording.noDeviceTitle')"
+    [text]="i18n.t('recording.noDeviceText')" data-testid="no-device">
+    <button type="button" class="btn btn--quiet" (click)="rec.refreshDevices()">{{ i18n.t('recording.checkAgain') }}</button>
+  </ovi-state-message>
+}
+
+<div class="layout">
+  <section class="setup" [attr.aria-disabled]="busy()">
+    <label class="field">
+      <span class="field__label">{{ i18n.t('recording.project') }}</span>
+      <select class="field__control" [value]="projectId()" (change)="projectId.set($any($event.target).value)"
+        [disabled]="busy() || !projects()?.length" data-testid="project-select">
+        @for (p of projects() ?? []; track p.id) {
+          <option [value]="p.id" [selected]="p.id === projectId()">{{ p.name }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="field">
+      <span class="field__label">{{ i18n.t('recording.device') }}</span>
+      <select class="field__control" [value]="deviceId()" (change)="deviceId.set($any($event.target).value)"
+        [disabled]="busy() || rec.devices().length === 0" data-testid="device-select">
+        <option value="">{{ i18n.t('recording.deviceDefault') }}</option>
+        @for (d of rec.devices(); track d.deviceId; let i = $index) {
+          <option [value]="d.deviceId" [selected]="d.deviceId === deviceId()">{{ deviceLabel(d.label, i) }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="toggle toggle--off" data-testid="live-transcription">
+      <input type="checkbox" disabled />
+      <span>
+        <span class="toggle__title">{{ i18n.t('recording.liveTranscription') }}</span>
+        <span class="toggle__hint">{{ i18n.t('recording.liveTranscriptionLater') }}</span>
+      </span>
+    </label>
+  </section>
+
+  <section class="console" [class.console--live]="rec.state() === 'recording'" aria-live="polite">
+    <div class="console__status" data-testid="recorder-state">
+      <span class="dot" aria-hidden="true"></span>
+      {{ i18n.t('recording.state.' + rec.state()) }}
+    </div>
+    <div class="console__clock" data-testid="recorder-clock" dir="ltr">{{ clock() }}</div>
+    <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="levelPct()"
+      [attr.aria-label]="i18n.t('recording.level')">
+      <div class="meter__fill" [style.width.%]="levelPct()"></div>
+    </div>
+
+    <div class="console__actions">
+      @switch (rec.state()) {
+        @case ('recording') {
+          <button type="button" class="btn btn--quiet" (click)="rec.pause()" data-testid="pause">
+            <span class="material-symbols-outlined" aria-hidden="true">pause</span>{{ i18n.t('recording.pause') }}
+          </button>
+        }
+        @case ('paused') {
+          <button type="button" class="btn btn--quiet" (click)="rec.resume()" data-testid="resume">
+            <span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>{{ i18n.t('recording.resume') }}
+          </button>
+        }
+      }
+      @if (rec.state() === 'recording' || rec.state() === 'paused') {
+        <button type="button" class="btn btn--primary" (click)="stop()" data-testid="stop">
+          <span class="material-symbols-outlined" aria-hidden="true">stop</span>{{ i18n.t('recording.stop') }}
+        </button>
+        <button type="button" class="btn btn--quiet btn--danger" (click)="discard()" data-testid="discard">
+          {{ i18n.t('recording.discard') }}
+        </button>
+      } @else {
+        <button type="button" class="btn btn--primary btn--record" (click)="start()" [disabled]="!canStart()"
+          data-testid="start">
+          <span class="material-symbols-outlined" aria-hidden="true">fiber_manual_record</span>{{ i18n.t('recording.start') }}
+        </button>
+      }
+    </div>
+
+    @if (rec.error()) {
+      <p class="console__error" role="alert" data-testid="recorder-error">{{ rec.error() }}</p>
+    }
+    @if (saved(); as s) {
+      <p class="console__saved" data-testid="recorder-saved">
+        {{ i18n.t('recording.savedAs', { name: s.fileName, duration: duration(s.durationMs) }) }}
+      </p>
+    }
+  </section>
+</div>

@@ -10,9 +10,16 @@ export function freshDataDir(): string {
   return join(mkdtempSync(join(tmpdir(), 'ovi e2e ')), 'بيانات');
 }
 
-export async function launch(dataDir: string, env: Record<string, string> = {}): Promise<{ app: ElectronApplication; page: Page }> {
+/** Chromium switches that replace the microphone with a generated test tone and auto-grant access. */
+export const FAKE_MIC = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
+
+export async function launch(
+  dataDir: string,
+  env: Record<string, string> = {},
+  switches: string[] = [],
+): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
-    args: [APP_DIR],
+    args: [...switches, APP_DIR],
     cwd: APP_DIR,
     env: { ...process.env, OVI_DATA_DIR: dataDir, ...env } as Record<string, string>,
   });
@@ -23,4 +30,14 @@ export async function launch(dataDir: string, env: Record<string, string> = {}):
 
 export async function waitEngineReady(page: Page): Promise<void> {
   await page.locator('[data-testid="engine-status"][data-state="ready"]').waitFor({ timeout: 30_000 });
+}
+
+/** Call an allowlisted IPC channel through the real preload bridge. */
+export async function invoke<T = unknown>(page: Page, channel: string, payload: unknown = {}): Promise<T> {
+  const r = (await page.evaluate(
+    ([c, p]) => (window as unknown as { ovi: { invoke(c: string, p: unknown): Promise<unknown> } }).ovi.invoke(c, p),
+    [channel, payload] as const,
+  )) as { ok: boolean; data?: T; error?: { code: string; message: string } };
+  if (!r.ok) throw new Error(`${channel}: ${r.error?.code} ${r.error?.message}`);
+  return r.data as T;
 }

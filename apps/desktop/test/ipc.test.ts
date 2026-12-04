@@ -181,3 +181,15 @@ describe('main-handled audio channels', () => {
     expect(sent).toEqual([['jobs:updated', job]]);
   });
 });
+
+describe('recording:append', () => {
+  it('sends pcm bytes base64-encoded to recordings.append', async () => {
+    const { handlers, calls } = setup(async () => ({ bytes: 4 }));
+    const RID = '3f0c2f8e-6a8b-4c55-9d2e-0b9f8f0b7a11';
+    const r = await handlers.get('recording:append')!(goodEvent, { recordingId: RID, seq: 0, pcm: new Uint8Array([1, 2, 3, 4]) });
+    expect(r).toEqual({ ok: true, data: { bytes: 4 } });
+    expect(calls).toEqual([['recordings.append', { recordingId: RID, seq: 0, pcm: 'AQIDBA==' }]]);
+    const odd = await handlers.get('recording:append')!(goodEvent, { recordingId: RID, seq: 1, pcm: new Uint8Array([1]) });
+    expect(odd).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+  });
+});

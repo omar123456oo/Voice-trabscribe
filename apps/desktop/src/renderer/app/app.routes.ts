@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { LiveRecordingComponent } from './modules/audio/live-recording/live-recording.component';
 import { DashboardComponent } from './modules/dashboard/dashboard.component';
 import { PlannedScreenComponent } from './modules/placeholder/planned-screen.component';
 
@@ -28,7 +29,7 @@ const planned = (path: string, titleKey: string, phase: number) => ({
 
 export const routes: Routes = [
   { path: '', component: DashboardComponent, pathMatch: 'full' },
-  planned('recording/new', 'nav.newRecording', 2),
+  { path: 'recording/new', component: LiveRecordingComponent },
   planned('import', 'nav.importAudio', 2),
   planned('projects', 'nav.projects', 2),
   planned('transcription', 'nav.transcription', 3),
