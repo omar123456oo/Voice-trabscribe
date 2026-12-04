@@ -1,0 +1,15 @@
+:host { display: block; padding: 14px 16px; border: 1px solid var(--ovi-line); border-radius: 6px; background: var(--ovi-surface); }
+:host(:focus-visible) { outline: 2px solid var(--ovi-signal); outline-offset: 2px; }
+.bar { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.play {
+  width: 38px; height: 38px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
+  background: var(--ovi-rail); color: #fff;
+  &:hover:not(:disabled) { background: var(--ovi-rail-hover); }
+  &:disabled { opacity: 0.4; cursor: default; }
+  &:focus-visible { outline: 2px solid var(--ovi-signal); outline-offset: 2px; }
+}
+.time { font-variant-numeric: tabular-nums; font-size: 0.875rem; color: var(--ovi-muted); white-space: nowrap; }
+.slider { flex: 1; accent-color: var(--ovi-signal); }
+.speed select { font: inherit; font-size: 0.875rem; padding: 4px 6px; border: 1px solid var(--ovi-line-strong); border-radius: 4px; background: var(--ovi-surface); }
+.error { margin: 8px 0 0; color: var(--ovi-error); font-size: 0.875rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

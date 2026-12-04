@@ -1,0 +1,26 @@
+<audio #audio [src]="src()" preload="metadata" (loadedmetadata)="onMeta()" (timeupdate)="onTime()"
+  (play)="playing.set(true)" (pause)="playing.set(false)" (ended)="playing.set(false)"
+  (error)="loadError.set(true)"></audio>
+
+<ovi-waveform [peaks]="peaks()" [progress]="progress()" (seek)="seekFraction($event)" />
+
+<div class="bar">
+  <button type="button" class="play" (click)="togglePlay()" [disabled]="loadError()"
+    [attr.aria-label]="i18n.t(playing() ? 'player.pause' : 'player.play')" data-testid="play">
+    <span class="material-symbols-outlined" aria-hidden="true">{{ playing() ? 'pause' : 'play_arrow' }}</span>
+  </button>
+  <span class="time" dir="ltr" data-testid="player-time">{{ current() }} / {{ total() }}</span>
+  <input class="slider" type="range" dir="ltr" min="0" [max]="totalS()" step="0.1" [value]="currentS()"
+    (input)="seekTo(+$any($event.target).value)" [attr.aria-label]="i18n.t('player.position')" data-testid="seek" />
+  <label class="speed">
+    <span class="visually-hidden">{{ i18n.t('player.speed') }}</span>
+    <select (change)="setSpeed(+$any($event.target).value)" data-testid="speed">
+      @for (s of speeds; track s) {
+        <option [value]="s" [selected]="s === speed()">{{ s }}×</option>
+      }
+    </select>
+  </label>
+</div>
+@if (loadError()) {
+  <p class="error" role="alert" data-testid="player-error">{{ i18n.t('player.unavailable') }}</p>
+}

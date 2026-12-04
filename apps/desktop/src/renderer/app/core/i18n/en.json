@@ -86,5 +86,11 @@
   "recording.state.recording": "Recording",
   "recording.state.paused": "Paused — not recording",
   "recording.state.stopping": "Saving…",
-  "recording.state.error": "Stopped"
+  "recording.state.error": "Stopped",
+  "player.label": "Audio player. Space plays or pauses; left and right arrows move 5 seconds.",
+  "player.play": "Play",
+  "player.pause": "Pause",
+  "player.position": "Playback position",
+  "player.speed": "Playback speed",
+  "player.unavailable": "This audio file cannot be played."
 }

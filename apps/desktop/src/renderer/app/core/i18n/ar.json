@@ -86,5 +86,11 @@
   "recording.state.recording": "جارٍ التسجيل",
   "recording.state.paused": "متوقف مؤقتًا — لا يُسجَّل",
   "recording.state.stopping": "جارٍ الحفظ…",
-  "recording.state.error": "متوقف"
+  "recording.state.error": "متوقف",
+  "player.label": "مشغّل الصوت. المسافة للتشغيل أو الإيقاف؛ السهمان الأيمن والأيسر للتنقل 5 ثوانٍ.",
+  "player.play": "تشغيل",
+  "player.pause": "إيقاف مؤقت",
+  "player.position": "موضع التشغيل",
+  "player.speed": "سرعة التشغيل",
+  "player.unavailable": "لا يمكن تشغيل هذا الملف الصوتي."
 }
