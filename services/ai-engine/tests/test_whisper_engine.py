@@ -1,5 +1,6 @@
 import math
 import struct
+import subprocess
 import wave
 
 import numpy as np
@@ -38,6 +39,28 @@ def test_decode_to_pcm_missing_file_raises_engine_error(tmp_path):
     with pytest.raises(EngineError) as e:
         decode_to_pcm(tmp_path / "does-not-exist.wav")
     assert e.value.code == "CORRUPT_FILE"
+
+
+def test_decode_to_pcm_timeout_raises_engine_error(tmp_path, monkeypatch):
+    from app.core.errors import EngineError
+
+    path = tmp_path / "a.wav"
+    _write_wav(path, tone(10))
+
+    class FakeProc:
+        def communicate(self, timeout=None):
+            raise subprocess.TimeoutExpired(cmd="ffmpeg", timeout=timeout)
+
+        def kill(self):
+            pass
+
+        def wait(self, timeout=None):
+            pass
+
+    monkeypatch.setattr(whisper_engine.ffmpeg, "popen_ffmpeg", lambda args: FakeProc())
+    with pytest.raises(EngineError) as e:
+        decode_to_pcm(path)
+    assert e.value.code == "FFMPEG_TIMEOUT"
 
 
 def test_segment_confidence_from_avg_logprob():

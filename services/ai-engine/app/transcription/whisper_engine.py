@@ -7,6 +7,7 @@ audio file to the raw PCM array `WhisperEngine.transcribe` consumes. Decoding go
 """
 
 import math
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -16,16 +17,23 @@ import numpy as np
 from app.audio import ffmpeg
 from app.core.errors import EngineError
 
+DECODE_TIMEOUT = 600
+
 
 def decode_to_pcm(path: Path, sample_rate: int = 16000) -> np.ndarray:
     """Decode an arbitrary audio file to mono f32 PCM at `sample_rate` Hz, via FFmpeg.
 
     Raises EngineError("CORRUPT_FILE", ...) if FFmpeg exits non-zero or produces no output.
     Raises EngineError("FFMPEG_MISSING", ...) (from `popen_ffmpeg`) if FFmpeg itself is unavailable.
+    Raises EngineError("FFMPEG_TIMEOUT", ...) if FFmpeg does not finish within DECODE_TIMEOUT seconds.
     """
     proc = ffmpeg.popen_ffmpeg(["-i", str(path), "-f", "f32le", "-ac", "1", "-ar", str(sample_rate), "-"])
     try:
-        stdout, stderr = proc.communicate(timeout=600)
+        stdout, stderr = proc.communicate(timeout=DECODE_TIMEOUT)
+    except subprocess.TimeoutExpired as e:
+        proc.kill()
+        proc.wait()
+        raise EngineError("FFMPEG_TIMEOUT", f"FFmpeg did not finish within {DECODE_TIMEOUT:.0f} s") from e
     except Exception:
         proc.kill()
         proc.wait()
