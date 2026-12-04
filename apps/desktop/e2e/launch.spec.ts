@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { freshDataDir, launch, waitEngineReady } from './app';
+import { freshDataDir, launch, waitEngineReady, fillDialogField } from './app';
 
 const ARABIC = 'مشروع تجريبي – Test 1';
 
@@ -21,7 +21,7 @@ test('create project with Arabic name updates the dashboard', async () => {
   try {
     await waitEngineReady(page);
     await page.getByTestId('create-project').click();
-    await page.getByTestId('project-name').fill(ARABIC);
+    await fillDialogField(page, 'project-name', ARABIC);
     await page.getByTestId('create-submit').click();
     await expect(page.getByTestId('recent-projects')).toContainText(ARABIC);
     await expect(page.getByTestId('metric-projects')).toContainText('1');
