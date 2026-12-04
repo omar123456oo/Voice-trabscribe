@@ -1,6 +1,6 @@
 # Development Status
 
-**Current phase:** Phase 2 — Audio management: **complete on Linux** (Windows verification pending a Windows machine).
+**Current phase:** Phase 2 — Audio management: **complete on Linux, merged to `main`** (Windows verification pending a Windows machine).
 **Next phase:** Phase 3 — Transcription (faster-whisper, Arabic / English / mixed).
 **Last updated:** 2026-12-04
 
@@ -55,9 +55,11 @@
 - One job runs at a time.
 - The `@angular/build:unit-test` builder used for renderer tests is marked experimental by Angular.
 - No owner-supplied recordings exist. Tests use generated tones and Chromium's fake microphone.
-- Pilot / GCI classification rules are not yet defined by the owner (needed in Phase 4).
+- Pilot / GCI classification rules: the owner has no real document yet. Phase 4 will use a placeholder test-demo vocabulary/call-sign set (clearly marked as a demo, not real rules) so the classification feature can be built and tested; it is swapped for the real rules when the owner provides them.
 - The NVIDIA GPU on the development machine uses the nouveau driver, so CUDA is unavailable; the app runs in CPU mode.
 - Installer packaging is Phase 7. The app runs from source with `npm run dev`.
+- Minimum hardware confirmed by the owner: 4-core CPU, 8 GB RAM, no GPU. All performance decisions target this floor.
+- No Windows machine available yet for Windows verification; Linux is the only platform tested so far.
 
 ## Test results (2026-12-04, Linux, Zorin OS 18.1, FFmpeg n8.1.4-3-gdda796fddf-20261204)
 
@@ -76,5 +78,5 @@ End-to-end coverage added in Phase 2: import of WAV / MP3 / M4A / FLAC with exac
 ## Next development actions
 
 1. Owner review of Phase 2 (`npm run dev`: create a project, import audio, record, play, export).
-2. Owner decisions: merge `phase-1-foundation` and `phase-2-audio` into `main`; Pilot / GCI rules; Windows test machine; confirm the 4-core / 8 GB minimum.
+2. `phase-1-foundation` and `phase-2-audio` are merged into `main`. Still open: a Windows machine for Windows verification; the real Pilot / GCI rules (a test-demo placeholder will stand in for Phase 4 until then).
 3. Write the detailed Phase 3 plan (transcription).
