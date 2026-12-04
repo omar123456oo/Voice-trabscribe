@@ -5,7 +5,10 @@ import { app, BrowserWindow, ipcMain, Menu, protocol, session } from 'electron';
 import log from 'electron-log/main';
 import type { EngineStatusDto } from '@ovi/shared-contracts';
 import { EngineProcess, resolveEnginePaths, resolveFfmpegDir } from './engine/engine-process';
-import { registerIpc } from './ipc/register-ipc';
+import { pickAudioFiles } from './dialogs';
+import { engineEventForwarder, registerIpc } from './ipc/register-ipc';
+import { createMediaHandler, MEDIA_SCHEME, type MediaVariant } from './media-protocol';
+import { PathTokenStore } from './path-tokens';
 import { APP_ORIGIN, applySecurity, CSP, resolveAppFile } from './security';
 
 const MIME: Record<string, string> = {
@@ -35,6 +38,7 @@ log.errorHandler.startCatching({ showDialog: false });
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+  { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
 // A second launch must not start a second engine on the same database: it hands focus to
@@ -87,6 +91,16 @@ function registerAppProtocol(): void {
   });
 }
 
+function registerMediaProtocol(): void {
+  const lookup = async (id: string, variant: MediaVariant): Promise<string> => {
+    if (engine.status().state !== 'ready') throw new Error('engine not ready');
+    const r = await engine.client().call<{ path?: unknown }>('recordings.path', { id, variant });
+    if (typeof r?.path !== 'string') throw new Error('bad path');
+    return r.path;
+  };
+  protocol.handle(MEDIA_SCHEME, createMediaHandler(dataDir, lookup));
+}
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1440,
@@ -128,7 +142,15 @@ app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) return;
   Menu.setApplicationMenu(null);
   registerAppProtocol();
-  registerIpc(ipcMain, engine, (level, m) => log[level](m));
+  registerMediaProtocol();
+  const logIpc = (level: 'warn' | 'error', m: string) => log[level](m);
+  registerIpc(ipcMain, engine, logIpc, { pickFiles: () => pickAudioFiles(mainWindow), tokens: new PathTokenStore() });
+  engine.on(
+    'notification',
+    engineEventForwarder((channel, payload) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
+    }, logIpc),
+  );
   engine.on('status', (s: EngineStatusDto) => {
     log.info(`engine status: ${s.state}${s.message ? ` (${s.message})` : ''}`);
     broadcastStatus(s);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { IPC_CHANNELS, type EngineStatusDto } from '@ovi/shared-contracts';
-import { registerIpc, type EngineLike, type IpcMainLike } from '../src/main/ipc/register-ipc';
+import { engineEventForwarder, registerIpc, type EngineLike, type IpcMainLike } from '../src/main/ipc/register-ipc';
+import { PathTokenStore } from '../src/main/path-tokens';
 import { EngineRpcError } from '../src/main/engine/engine-client';
 
 type Handler = (event: unknown, payload: unknown) => Promise<unknown>;
@@ -95,5 +96,88 @@ describe('registerIpc', () => {
     const r = await handlers.get('dashboard:stats')!(goodEvent, {});
     expect(r).toMatchObject({ ok: false, error: { code: 'ENGINE_UNAVAILABLE' } });
     expect(calls).toEqual([]);
+  });
+});
+
+describe('main-handled audio channels', () => {
+  const PID = '3f0c2f8e-6a8b-4c55-9d2e-0b9f8f0b7a11';
+  const job = {
+    id: '4f0c2f8e-6a8b-4c55-9d2e-0b9f8f0b7a12',
+    projectId: PID,
+    recordingId: null,
+    jobType: 'import_audio',
+    status: 'queued',
+    progress: 0,
+    stage: null,
+    errorMessage: null,
+    createdAt: '2026-12-04T00:00:00Z',
+    startedAt: null,
+    finishedAt: null,
+  };
+
+  function setupMain(picked: string[]) {
+    const handlers = new Map<string, Handler>();
+    const ipcMain: IpcMainLike = { handle: (c, fn) => void handlers.set(c, fn as Handler) };
+    const calls: [string, unknown][] = [];
+    const tokens = new PathTokenStore();
+    const engine: EngineLike = {
+      status: () => ({ state: 'ready' }),
+      restart: async () => undefined,
+      client: () =>
+        ({
+          call: async (m: string, p?: unknown) => {
+            calls.push([m, p]);
+            if (m === 'audio.probe') {
+              const path = (p as { path: string }).path;
+              return path.endsWith('bad.mp3')
+                ? { fileName: 'bad.mp3', sizeBytes: 3, ok: false, error: { code: 'CORRUPT_FILE', message: 'damaged' } }
+                : {
+                    fileName: 'a.wav',
+                    sizeBytes: 10,
+                    ok: true,
+                    info: { format: 'wav', codec: 'pcm_s16le', durationMs: 1000, sampleRate: 16000, channels: 1 },
+                  };
+            }
+            if (m === 'audio.import') return (p as { paths: string[] }).paths.map(() => job);
+            throw new Error('unexpected');
+          },
+        }) as never,
+    };
+    registerIpc(ipcMain, engine, () => undefined, { pickFiles: async () => picked, tokens });
+    return { handlers, calls, tokens };
+  }
+
+  it('audio:pick-files probes each file and returns tokens, never paths', async () => {
+    const { handlers, calls } = setupMain(['/home/u/a.wav', '/home/u/bad.mp3']);
+    const r = (await handlers.get('audio:pick-files')!(goodEvent, {})) as { ok: true; data: { token: string; ok: boolean }[] };
+    expect(r.ok).toBe(true);
+    expect(r.data.map((c) => c.ok)).toEqual([true, false]);
+    expect(JSON.stringify(r.data)).not.toContain('/home/u');
+    expect(calls.map((c) => c[0])).toEqual(['audio.probe', 'audio.probe']);
+  });
+
+  it('audio:pick-files returns empty list when dialog cancelled', async () => {
+    const { handlers, calls } = setupMain([]);
+    expect(await handlers.get('audio:pick-files')!(goodEvent, {})).toEqual({ ok: true, data: [] });
+    expect(calls).toEqual([]);
+  });
+
+  it('ipc audio:import resolves tokens and drops unknown ones', async () => {
+    const { handlers, calls, tokens } = setupMain([]);
+    const t = tokens.issue('/home/u/a.wav');
+    const r = await handlers.get('audio:import')!(goodEvent, { projectId: PID, tokens: [t, 'x'.repeat(32)] });
+    expect(r).toEqual({ ok: true, data: [job] });
+    expect(calls).toEqual([['audio.import', { projectId: PID, paths: ['/home/u/a.wav'] }]]);
+    const again = await handlers.get('audio:import')!(goodEvent, { projectId: PID, tokens: [t] });
+    expect(again).toMatchObject({ ok: false, error: { code: 'SELECTION_EXPIRED' } });
+  });
+
+  it('job.updated notification forwarded as jobs:updated', () => {
+    const sent: [string, unknown][] = [];
+    const forward = engineEventForwarder((ch, payload) => sent.push([ch, payload]), () => undefined);
+    forward('job.updated', job);
+    forward('job.updated', { id: 'broken' });
+    forward('something.else', {});
+    expect(sent).toEqual([['jobs:updated', job]]);
   });
 });

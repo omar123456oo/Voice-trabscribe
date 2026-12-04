@@ -42,6 +42,8 @@ for line in sys.stdin:
     if method == "fail":
         send({"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32000, "message": "nope", "data": {"code": "NOT_FOUND"}}})
         continue
+    if method == "notify":
+        send({"jsonrpc": "2.0", "method": "job.updated", "params": msg.get("params")})
     if method == "die":
         sys.exit(4)
     send({"jsonrpc": "2.0", "id": msg["id"], "result": {"method": method, "params": msg.get("params")}})

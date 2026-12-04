@@ -147,7 +147,11 @@ export class EngineProcess extends EventEmitter {
     this.rpc = rpc;
 
     rpc.onNotification((method, params) => {
-      if (method !== 'engine.ready' || child !== this.child) return;
+      if (child !== this.child) return;
+      if (method !== 'engine.ready') {
+        this.emit('notification', method, params);
+        return;
+      }
       if (this.startupTimer) clearTimeout(this.startupTimer);
       const p = (params ?? {}) as { engineVersion?: unknown; schemaRevision?: unknown };
       this.setStatus({

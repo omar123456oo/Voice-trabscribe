@@ -1,4 +1,6 @@
+import { z } from 'zod';
 import {
+  audioCandidateSchema,
   ENGINE_METHOD,
   IPC_CHANNELS,
   MAIN_HANDLED_CHANNELS,
@@ -7,8 +9,10 @@ import {
   type EngineStatusDto,
   type IpcChannel,
   type IpcResult,
+  jobSchema,
 } from '@ovi/shared-contracts';
 import { EngineRpcError } from '../engine/engine-client';
+import type { PathTokenStore } from '../path-tokens';
 import { isTrustedSender } from '../security';
 
 export interface IpcMainLike {
@@ -23,6 +27,14 @@ export interface EngineLike {
 
 type Logger = (level: 'warn' | 'error', message: string) => void;
 
+/** Main-process services used by the channels the main process handles itself. */
+export interface MainDeps {
+  pickFiles: () => Promise<string[]>;
+  tokens: PathTokenStore;
+}
+
+const probeResultSchema = audioCandidateSchema.omit({ token: true });
+
 function fail(code: string, message: string): IpcResult<never> {
   return { ok: false, error: { code, message } };
 }
@@ -33,10 +45,94 @@ function senderUrl(event: unknown): string | undefined {
 }
 
 /** Register one handler per allowlisted channel. Every request is sender-checked and schema-validated. */
-export function registerIpc(ipcMain: IpcMainLike, engine: EngineLike, log: Logger = () => undefined): void {
+export function registerIpc(
+  ipcMain: IpcMainLike,
+  engine: EngineLike,
+  log: Logger = () => undefined,
+  deps?: MainDeps,
+): void {
   for (const channel of IPC_CHANNELS) {
-    ipcMain.handle(channel, (event, payload) => handle(channel, event, payload, engine, log));
+    ipcMain.handle(channel, (event, payload) => handle(channel, event, payload, engine, log, deps));
   }
+}
+
+/**
+ * Build a listener for engine notifications that validates and forwards the ones the renderer
+ * may see. Anything else, or anything malformed, is dropped.
+ */
+export function engineEventForwarder(
+  send: (channel: 'jobs:updated', payload: unknown) => void,
+  log: Logger,
+): (method: string, params: unknown) => void {
+  return (method, params) => {
+    if (method !== 'job.updated') return;
+    const r = jobSchema.safeParse(params);
+    if (!r.success) {
+      log('warn', `dropped malformed job.updated notification: ${r.error.message}`);
+      return;
+    }
+    send('jobs:updated', r.data);
+  };
+}
+
+async function callEngine(
+  engine: EngineLike,
+  channel: string,
+  method: string,
+  params: unknown,
+  schema: z.ZodType,
+  log: Logger,
+): Promise<IpcResult<unknown>> {
+  if (engine.status().state !== 'ready') {
+    return fail('ENGINE_UNAVAILABLE', 'The AI engine is not running');
+  }
+  try {
+    const raw = await engine.client().call(method, params);
+    const res = schema.safeParse(raw);
+    if (!res.success) {
+      log('error', `engine returned invalid data for ${channel}: ${res.error.message}`);
+      return fail('ENGINE_BAD_RESPONSE', 'The AI engine returned unexpected data');
+    }
+    return { ok: true, data: res.data };
+  } catch (e) {
+    if (e instanceof EngineRpcError) return fail(e.appCode, e.message);
+    log('error', `ipc ${channel} failed: ${(e as Error).stack ?? e}`);
+    return fail('INTERNAL', 'Unexpected error');
+  }
+}
+
+async function pickFiles(engine: EngineLike, deps: MainDeps, log: Logger): Promise<IpcResult<unknown>> {
+  if (engine.status().state !== 'ready') {
+    return fail('ENGINE_UNAVAILABLE', 'The AI engine is not running');
+  }
+  const paths = await deps.pickFiles();
+  const out: unknown[] = [];
+  for (const path of paths) {
+    const r = await callEngine(engine, 'audio:pick-files', 'audio.probe', { path }, probeResultSchema, log);
+    if (!r.ok) return r;
+    out.push({ ...(r.data as object), token: deps.tokens.issue(path) });
+  }
+  return { ok: true, data: out };
+}
+
+async function importFiles(
+  engine: EngineLike,
+  deps: MainDeps,
+  req: { projectId: string; tokens: string[] },
+  log: Logger,
+): Promise<IpcResult<unknown>> {
+  const paths = req.tokens.map((t) => deps.tokens.resolve(t)).filter((p): p is string => p !== null);
+  if (paths.length === 0) {
+    return fail('SELECTION_EXPIRED', 'The selected files are no longer available. Select them again.');
+  }
+  return callEngine(
+    engine,
+    'audio:import',
+    'audio.import',
+    { projectId: req.projectId, paths },
+    ipcContract['audio:import'].response,
+    log,
+  );
 }
 
 async function handle(
@@ -45,6 +141,7 @@ async function handle(
   payload: unknown,
   engine: EngineLike,
   log: Logger,
+  deps: MainDeps | undefined,
 ): Promise<IpcResult<unknown>> {
   if (!isTrustedSender(senderUrl(event))) {
     log('warn', `rejected ${channel} from untrusted sender ${senderUrl(event)}`);
@@ -61,26 +158,20 @@ async function handle(
     return { ok: true, data: engine.status() };
   }
 
+  if (channel === 'audio:pick-files' && deps) {
+    try {
+      return await pickFiles(engine, deps, log);
+    } catch (e) {
+      log('error', `ipc ${channel} failed: ${(e as Error).stack ?? e}`);
+      return fail('INTERNAL', 'Unexpected error');
+    }
+  }
+  if (channel === 'audio:import' && deps) {
+    return importFiles(engine, deps, req.data as { projectId: string; tokens: string[] }, log);
+  }
   if ((MAIN_HANDLED_CHANNELS as readonly string[]).includes(channel)) {
     return fail('NOT_SUPPORTED', `${channel} is not available yet`);
   }
   const method = ENGINE_METHOD[channel as Exclude<IpcChannel, MainHandledChannel>];
-
-  if (engine.status().state !== 'ready') {
-    return fail('ENGINE_UNAVAILABLE', 'The AI engine is not running');
-  }
-
-  try {
-    const raw = await engine.client().call(method, req.data);
-    const res = contract.response.safeParse(raw);
-    if (!res.success) {
-      log('error', `engine returned invalid data for ${channel}: ${res.error.message}`);
-      return fail('ENGINE_BAD_RESPONSE', 'The AI engine returned unexpected data');
-    }
-    return { ok: true, data: res.data };
-  } catch (e) {
-    if (e instanceof EngineRpcError) return fail(e.appCode, e.message);
-    log('error', `ipc ${channel} failed: ${(e as Error).stack ?? e}`);
-    return fail('INTERNAL', 'Unexpected error');
-  }
+  return callEngine(engine, channel, method, req.data, contract.response, log);
 }

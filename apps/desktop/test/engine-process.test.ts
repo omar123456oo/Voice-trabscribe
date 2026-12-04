@@ -134,3 +134,16 @@ describe('EngineProcess', () => {
     expect(p.status().state).toBe('stopped');
   });
 });
+
+describe('engine notifications', () => {
+  it('emits engine notifications other than engine.ready', async () => {
+    const { p } = make('normal');
+    const seen: [string, unknown][] = [];
+    p.on('notification', (m: string, params: unknown) => seen.push([m, params]));
+    await p.start();
+    await waitFor(() => p.status().state === 'ready');
+    await p.client().call('notify', { id: 'j1' });
+    await waitFor(() => seen.length > 0);
+    expect(seen).toEqual([['job.updated', { id: 'j1' }]]);
+  });
+});
