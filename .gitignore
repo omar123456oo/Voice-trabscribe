@@ -1,0 +1,33 @@
+# dependencies / builds
+node_modules/
+dist/
+out/
+.angular/
+coverage/
+test-results/
+playwright-report/
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# local data — never commit
+*.db
+*.db-*
+*.sqlite
+models/**
+!models/.gitkeep
+storage/**
+!storage/.gitkeep
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.log
+
+# tooling
+.superpowers/
+.env
