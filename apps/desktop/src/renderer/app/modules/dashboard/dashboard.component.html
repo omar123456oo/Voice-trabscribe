@@ -1,0 +1,118 @@
+<header class="page-head">
+  <div>
+    <h1>{{ i18n.t('dashboard.title') }}</h1>
+    <p class="lead">{{ i18n.t('dashboard.lead') }}</p>
+  </div>
+  <button type="button" class="btn btn--primary" (click)="openCreateProject()"
+    [disabled]="engine.status().state !== 'ready'" data-testid="create-project">
+    <span class="material-symbols-outlined" aria-hidden="true">add</span>
+    {{ i18n.t('dashboard.createProject') }}
+  </button>
+</header>
+
+@if (engine.status().state === 'error') {
+  <ovi-state-message icon="power_off" tone="error" [title]="i18n.t('engine.errorTitle')"
+    [text]="(engine.status().message ?? '') + ' ' + i18n.t('engine.errorHelp')" data-testid="engine-error">
+    <button type="button" class="btn btn--primary" (click)="retryEngine()" data-testid="engine-retry">
+      {{ i18n.t('engine.retry') }}
+    </button>
+  </ovi-state-message>
+}
+
+@if (loadError()) {
+  <ovi-state-message icon="error" tone="error" [text]="i18n.t('dashboard.loadError', { message: loadError() })"
+    data-testid="load-error">
+    <button type="button" class="btn btn--quiet" (click)="load()">{{ i18n.t('engine.retry') }}</button>
+  </ovi-state-message>
+}
+
+@let s = stats();
+<section class="gauges" [class.gauges--idle]="!s" [attr.aria-busy]="loading()" aria-live="polite">
+  <div class="gauge" data-testid="metric-projects">
+    <span class="gauge__value">{{ s ? num(s.totalProjects) : '–' }}</span>
+    <span class="gauge__label">{{ i18n.t('dashboard.projects') }}</span>
+  </div>
+  <div class="gauge" data-testid="metric-recordings">
+    <span class="gauge__value">{{ s ? num(s.processedRecordings) : '–' }}</span>
+    <span class="gauge__label">{{ i18n.t('dashboard.recordings') }}</span>
+    @if (s) {
+      <span class="gauge__sub">{{ i18n.t('dashboard.recordingsOf', { total: num(s.totalRecordings) }) }}</span>
+    }
+  </div>
+  <div class="gauge" data-testid="metric-active">
+    <span class="gauge__value">{{ s ? num(activeJobs()) : '–' }}</span>
+    <span class="gauge__label">{{ i18n.t('dashboard.tasksActive') }}</span>
+  </div>
+  <div class="gauge" [class.gauge--alert]="s && s.jobs.failed > 0" data-testid="metric-failed">
+    <span class="gauge__value">{{ s ? num(s.jobs.failed) : '–' }}</span>
+    <span class="gauge__label">{{ i18n.t('dashboard.tasksFailed') }}</span>
+  </div>
+  <div class="gauge" data-testid="metric-completed">
+    <span class="gauge__value">{{ s ? num(s.jobs.completed) : '–' }}</span>
+    <span class="gauge__label">{{ i18n.t('dashboard.tasksCompleted') }}</span>
+  </div>
+</section>
+
+<div class="columns">
+  <section class="panel" aria-labelledby="recent-h">
+    <h2 id="recent-h">{{ i18n.t('dashboard.recent') }}</h2>
+    @if (s && s.recentProjects.length === 0) {
+      <ovi-state-message icon="folder_open" [text]="i18n.t('dashboard.recentEmpty')" data-testid="recent-empty">
+        <button type="button" class="btn btn--quiet" (click)="openCreateProject()">{{ i18n.t('dashboard.createProject') }}</button>
+      </ovi-state-message>
+    } @else if (s) {
+      <ul class="projects" data-testid="recent-projects">
+        @for (p of s.recentProjects; track p.id) {
+          <li class="projects__row">
+            <span class="material-symbols-outlined projects__icon" aria-hidden="true">folder</span>
+            <span class="projects__name" dir="auto">{{ p.name }}</span>
+            <span class="projects__date">{{ i18n.t('dashboard.updated', { date: date(p.updatedAt) }) }}</span>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="panel" aria-labelledby="ready-h">
+    <h2 id="ready-h">{{ i18n.t('dashboard.readiness') }}</h2>
+    <dl class="readiness">
+      <div class="readiness__row">
+        <dt>{{ i18n.t('dashboard.models') }}</dt>
+        @if (s && s.models.installed === 0) {
+          <dd class="warn" data-testid="models-none">{{ i18n.t('dashboard.modelsNone') }}</dd>
+        } @else if (s) {
+          <dd>{{ i18n.t('dashboard.modelsCount', { installed: num(s.models.installed), verified: num(s.models.verified) }) }}</dd>
+        } @else {
+          <dd>–</dd>
+        }
+      </div>
+      <div class="readiness__row">
+        <dt>{{ i18n.t('dashboard.storage') }}</dt>
+        <dd data-testid="storage">
+          @if (s) {
+            {{ i18n.t('dashboard.storageDetail', { used: bytes(s.storage.dataDirBytes), free: bytes(s.storage.diskFreeBytes) }) }}
+          } @else {
+            –
+          }
+        </dd>
+      </div>
+      <div class="readiness__row">
+        <dt>{{ i18n.t('dashboard.computer') }}</dt>
+        @let inf = info();
+        <dd>
+          @if (inf) {
+            {{ i18n.t('dashboard.computerDetail', { cpu: inf.cpuModel, threads: inf.cpuThreads, ram: bytes(inf.ramAvailableBytes), ramTotal: bytes(inf.ramTotalBytes) }) }}
+            <br />
+            @if (usableGpu(); as g) {
+              {{ i18n.t('dashboard.gpuUsable', { name: g.name }) }}
+            } @else {
+              {{ i18n.t('dashboard.gpuNone') }}
+            }
+          } @else {
+            –
+          }
+        </dd>
+      </div>
+    </dl>
+  </section>
+</div>

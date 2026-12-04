@@ -31,3 +31,4 @@ storage/**
 # tooling
 .superpowers/
 .env
+apps/desktop/out-tsc/

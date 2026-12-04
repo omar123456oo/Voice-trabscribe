@@ -1,0 +1,40 @@
+import { Routes } from '@angular/router';
+import { DashboardComponent } from './modules/dashboard/dashboard.component';
+import { PlannedScreenComponent } from './modules/placeholder/planned-screen.component';
+
+export interface NavItem {
+  path: string;
+  icon: string;
+  titleKey: string;
+}
+
+export const NAV_ITEMS: NavItem[] = [
+  { path: '', icon: 'space_dashboard', titleKey: 'nav.dashboard' },
+  { path: 'recording/new', icon: 'mic', titleKey: 'nav.newRecording' },
+  { path: 'import', icon: 'upload_file', titleKey: 'nav.importAudio' },
+  { path: 'projects', icon: 'folder', titleKey: 'nav.projects' },
+  { path: 'transcription', icon: 'subtitles', titleKey: 'nav.transcription' },
+  { path: 'speakers', icon: 'record_voice_over', titleKey: 'nav.speakers' },
+  { path: 'topics', icon: 'topic', titleKey: 'nav.topics' },
+  { path: 'reports', icon: 'picture_as_pdf', titleKey: 'nav.reports' },
+  { path: 'settings', icon: 'settings', titleKey: 'nav.settings' },
+];
+
+const planned = (path: string, titleKey: string, phase: number) => ({
+  path,
+  component: PlannedScreenComponent,
+  data: { titleKey, phase },
+});
+
+export const routes: Routes = [
+  { path: '', component: DashboardComponent, pathMatch: 'full' },
+  planned('recording/new', 'nav.newRecording', 2),
+  planned('import', 'nav.importAudio', 2),
+  planned('projects', 'nav.projects', 2),
+  planned('transcription', 'nav.transcription', 3),
+  planned('speakers', 'nav.speakers', 4),
+  planned('topics', 'nav.topics', 5),
+  planned('reports', 'nav.reports', 6),
+  planned('settings', 'nav.settings', 3),
+  { path: '**', redirectTo: '' },
+];
