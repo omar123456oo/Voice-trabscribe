@@ -2,7 +2,8 @@
 
 Only multilingual Whisper models are listed here; English-only (".en") variants are
 never added. Each entry corresponds to a public, ungated CTranslate2 conversion of a
-Whisper checkpoint published by Systran on Hugging Face.
+Whisper checkpoint from a verified MIT-licensed Hugging Face source; the concrete
+repo for each key lives in scripts/fetch-models.mjs's REPOS map.
 """
 
 from dataclasses import dataclass
