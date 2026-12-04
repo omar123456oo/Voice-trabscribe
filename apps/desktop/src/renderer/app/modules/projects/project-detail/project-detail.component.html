@@ -1,0 +1,121 @@
+@if (notFound()) {
+  <ovi-state-message icon="folder_off" [title]="i18n.t('projects.notFoundTitle')" [text]="i18n.t('projects.notFoundText')"
+    data-testid="project-not-found">
+    <a routerLink="/projects" class="btn btn--quiet">{{ i18n.t('projects.backToList') }}</a>
+  </ovi-state-message>
+}
+@if (error()) {
+  <ovi-state-message icon="error" tone="error" [text]="error()">
+    <button type="button" class="btn btn--quiet" (click)="load(id())">{{ i18n.t('engine.retry') }}</button>
+  </ovi-state-message>
+}
+
+@if (project(); as p) {
+  <nav class="crumbs"><a routerLink="/projects">{{ i18n.t('nav.projects') }}</a></nav>
+  <header class="page-head">
+    <div>
+      <h1 dir="auto" data-testid="project-title">
+        {{ p.name }}
+        @if (p.status === 'archived') {
+          <span class="chip">{{ i18n.t('projects.filter.archived') }}</span>
+        }
+      </h1>
+      @if (p.description) {
+        <p class="lead" dir="auto">{{ p.description }}</p>
+      }
+      <p class="meta">{{ i18n.t('projects.createdOn', { date: date(p.createdAt) }) }}</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn btn--quiet" [routerLink]="['/recording/new']" [queryParams]="{ projectId: p.id }" data-testid="record">
+        <span class="material-symbols-outlined" aria-hidden="true">mic</span>{{ i18n.t('projects.record') }}
+      </a>
+      <a class="btn btn--primary" [routerLink]="['/import']" [queryParams]="{ projectId: p.id }" data-testid="import">
+        <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>{{ i18n.t('nav.importAudio') }}
+      </a>
+      <button type="button" class="icon-btn" (click)="rename()" [title]="i18n.t('projects.rename.title')"
+        [attr.aria-label]="i18n.t('projects.rename.title')">
+        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+      </button>
+      <button type="button" class="icon-btn" (click)="toggleArchive()"
+        [title]="i18n.t(p.status === 'archived' ? 'projects.unarchive' : 'projects.archive')"
+        [attr.aria-label]="i18n.t(p.status === 'archived' ? 'projects.unarchive' : 'projects.archive')">
+        <span class="material-symbols-outlined" aria-hidden="true">{{ p.status === 'archived' ? 'unarchive' : 'archive' }}</span>
+      </button>
+      <button type="button" class="icon-btn icon-btn--danger" (click)="remove()" [title]="i18n.t('projects.delete.title')"
+        [attr.aria-label]="i18n.t('projects.delete.title')" data-testid="delete-project">
+        <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'recordings'" (click)="tab.set('recordings')" data-testid="tab-recordings">
+      {{ i18n.t('projects.tab.recordings') }}
+      @if (recordings(); as rs) { <span class="count">{{ rs.length }}</span> }
+    </button>
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'history'" (click)="tab.set('history')" data-testid="tab-history">
+      {{ i18n.t('projects.tab.history') }}
+      @if (activeImports().length) { <span class="count count--live">{{ activeImports().length }}</span> }
+    </button>
+  </div>
+
+  @if (tab() === 'recordings') {
+    @if (activeImports().length) {
+      <section class="panel">
+        <ovi-job-list [jobs]="activeImports()" (cancel)="cancelJob($event)" />
+      </section>
+    }
+    @if (selected(); as s) {
+      <div class="player-wrap">
+        <p class="now" dir="auto">{{ s.fileName }}</p>
+        <ovi-audio-player [recording]="s" data-testid="player" />
+      </div>
+    }
+    @if (recordings()?.length === 0 && !activeImports().length) {
+      <ovi-state-message icon="graphic_eq" [text]="i18n.t('projects.noRecordings')" data-testid="no-recordings" />
+    } @else if (recordings(); as rs) {
+      <section class="panel">
+        <table class="data-table" data-testid="recordings-table">
+          <thead>
+            <tr>
+              <th>{{ i18n.t('audio.file') }}</th>
+              <th>{{ i18n.t('audio.duration') }}</th>
+              <th>{{ i18n.t('audio.format') }}</th>
+              <th>{{ i18n.t('audio.channels') }}</th>
+              <th>{{ i18n.t('audio.sampleRate') }}</th>
+              <th>{{ i18n.t('audio.size') }}</th>
+              <th>{{ i18n.t('jobs.status') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of rs; track r.id) {
+              <tr [class.sel]="r.id === selectedId()" [class.clickable]="playable(r)" (click)="select(r)" [attr.data-recording]="r.id">
+                <td>
+                  <button type="button" class="rec-name" [disabled]="!playable(r)" (click)="select(r); $event.stopPropagation()" dir="auto">
+                    <span class="material-symbols-outlined" aria-hidden="true">{{ r.source === 'live' ? 'mic' : 'audio_file' }}</span>
+                    {{ r.fileName }}
+                  </button>
+                  @if (r.note) {
+                    <div class="note">{{ i18n.t(r.status === 'recovered' ? 'audio.recoveredNote' : 'audio.note', { note: r.note }) }}</div>
+                  }
+                </td>
+                <td class="num" dir="ltr">{{ time(r.durationMs) }}</td>
+                <td>{{ r.format ?? '–' }}</td>
+                <td>{{ channels(r.channels) }}</td>
+                <td class="num">{{ khz(r.sampleRate) }}</td>
+                <td class="num">{{ size(r.sizeBytes) }}</td>
+                <td><span [class]="statusChip(r)" data-testid="recording-status">{{ i18n.t('audio.status.' + r.status) }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+  } @else {
+    @if (history().length === 0) {
+      <ovi-state-message icon="history" [text]="i18n.t('projects.noHistory')" />
+    } @else {
+      <section class="panel"><ovi-job-list [jobs]="history()" (cancel)="cancelJob($event)" /></section>
+    }
+  }
+}

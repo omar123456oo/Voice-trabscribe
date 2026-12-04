@@ -1,0 +1,86 @@
+<header class="page-head">
+  <div>
+    <h1>{{ i18n.t('nav.projects') }}</h1>
+    <p class="lead">{{ i18n.t('projects.lead') }}</p>
+  </div>
+  <button type="button" class="btn btn--primary" (click)="create()" [disabled]="engine.status().state !== 'ready'"
+    data-testid="create-project">
+    <span class="material-symbols-outlined" aria-hidden="true">add</span>{{ i18n.t('dashboard.createProject') }}
+  </button>
+</header>
+
+<div class="filters">
+  <label class="search">
+    <span class="material-symbols-outlined" aria-hidden="true">search</span>
+    <input type="search" class="text-input" [value]="query()" (input)="onSearch($any($event.target).value)"
+      [placeholder]="i18n.t('projects.search')" [attr.aria-label]="i18n.t('projects.search')" dir="auto"
+      data-testid="project-search" />
+  </label>
+  <div class="segmented" role="group" [attr.aria-label]="i18n.t('projects.statusFilter')">
+    @for (f of filters; track f) {
+      <button type="button" [attr.aria-pressed]="status() === f" (click)="status.set(f)" [attr.data-testid]="'status-' + f">
+        {{ i18n.t('projects.filter.' + f) }}
+      </button>
+    }
+  </div>
+</div>
+
+@if (error()) {
+  <ovi-state-message icon="error" tone="error" [text]="error()">
+    <button type="button" class="btn btn--quiet" (click)="load()">{{ i18n.t('engine.retry') }}</button>
+  </ovi-state-message>
+}
+
+@let list = projects();
+@if (list && list.length === 0) {
+  <ovi-state-message icon="folder_open" [text]="query() ? i18n.t('projects.noMatch') : i18n.t('projects.empty')"
+    data-testid="projects-empty" />
+} @else if (list) {
+  <section class="panel">
+    <table class="data-table" data-testid="project-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('projects.create.name') }}</th>
+          <th>{{ i18n.t('projects.updated') }}</th>
+          <th>{{ i18n.t('jobs.status') }}</th>
+          <th><span class="visually-hidden">{{ i18n.t('jobs.actions') }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of list; track p.id) {
+          <tr [attr.data-project]="p.id">
+            <td>
+              <a class="name" [routerLink]="['/projects', p.id]" dir="auto">{{ p.name }}</a>
+              @if (p.description) {
+                <div class="desc" dir="auto">{{ p.description }}</div>
+              }
+            </td>
+            <td class="num sub">{{ date(p.updatedAt) }}</td>
+            <td>
+              @if (p.status === 'archived') {
+                <span class="chip">{{ i18n.t('projects.filter.archived') }}</span>
+              } @else {
+                <span class="chip chip--ok">{{ i18n.t('projects.filter.active') }}</span>
+              }
+            </td>
+            <td class="row-actions">
+              <button type="button" class="icon-btn" (click)="rename(p)" [attr.aria-label]="i18n.t('projects.rename.title')"
+                [title]="i18n.t('projects.rename.title')" data-testid="rename">
+                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+              </button>
+              <button type="button" class="icon-btn" (click)="toggleArchive(p)"
+                [attr.aria-label]="i18n.t(p.status === 'archived' ? 'projects.unarchive' : 'projects.archive')"
+                [title]="i18n.t(p.status === 'archived' ? 'projects.unarchive' : 'projects.archive')" data-testid="archive">
+                <span class="material-symbols-outlined" aria-hidden="true">{{ p.status === 'archived' ? 'unarchive' : 'archive' }}</span>
+              </button>
+              <button type="button" class="icon-btn icon-btn--danger" (click)="remove(p)"
+                [attr.aria-label]="i18n.t('projects.delete.title')" [title]="i18n.t('projects.delete.title')" data-testid="delete">
+                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+}

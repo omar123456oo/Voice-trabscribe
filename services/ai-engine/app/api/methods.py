@@ -2,12 +2,14 @@
 
 import base64
 import binascii
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
 from sqlalchemy import Engine
 
 from app.api.rpc import RpcServer
+from app.audio import storage
 from app.audio.probe import probe
 from app.core.errors import EngineError, InvalidParams
 from app.database.engine import session_scope
@@ -18,6 +20,8 @@ from app.database.repositories.recordings import RecordingsRepo, recording_to_dt
 from app.processing.jobs import JobManager
 from app.recording.live import LiveRecordings
 from app.system import hardware
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -64,8 +68,44 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     def projects_list(p: dict) -> list[dict]:
         limit = _optional_int(p, "limit", 50, 1, 500)
         include_archived = _optional_bool(p, "includeArchived", False)
+        query = p.get("query")
+        status = p.get("status")
+        if query is not None and (not isinstance(query, str) or len(query) > 200):
+            raise InvalidParams("query must be a string of at most 200 characters")
+        if status is not None and status not in ("active", "archived", "all"):
+            raise InvalidParams("status must be active, archived or all")
         with session_scope(ctx.db) as s:
-            return [project_to_dto(x) for x in ProjectsRepo(s).list(limit, include_archived)]
+            return [project_to_dto(x) for x in ProjectsRepo(s).list(limit, include_archived, query, status)]
+
+    def projects_get(p: dict) -> dict:
+        with session_scope(ctx.db) as s:
+            return project_to_dto(ProjectsRepo(s).get(_required_str(p, "id", 36)))
+
+    def projects_rename(p: dict) -> dict:
+        with session_scope(ctx.db) as s:
+            return project_to_dto(ProjectsRepo(s).rename(_required_str(p, "id", 36), p.get("name")))
+
+    def projects_set_archived(p: dict) -> dict:
+        archived = p.get("archived")
+        if not isinstance(archived, bool):
+            raise InvalidParams("archived must be true or false")
+        with session_scope(ctx.db) as s:
+            return project_to_dto(ProjectsRepo(s).set_archived(_required_str(p, "id", 36), archived))
+
+    def projects_delete(p: dict) -> dict:
+        pid = _required_str(p, "id", 36)
+        with session_scope(ctx.db) as s:
+            ProjectsRepo(s).get(pid)
+        ctx.live.discard_project(pid)
+        if not ctx.jobs.cancel_project(pid):
+            raise EngineError("BUSY", "A task of this project is still stopping. Try again in a moment.")
+        with session_scope(ctx.db) as s:
+            ProjectsRepo(s).delete(pid)
+        try:
+            storage.remove_tree(storage.project_dir(ctx.data_dir, pid))
+        except OSError:
+            log.exception("project %s deleted but its folder could not be removed", pid)
+        return {"ok": True}
 
     def stats(p: dict) -> dict:
         with session_scope(ctx.db) as s:
@@ -154,6 +194,10 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     server.register("recordings.append", append_live)
     server.register("recordings.finish_live", finish_live)
     server.register("recordings.discard_live", discard_live)
+    server.register("projects.get", projects_get)
+    server.register("projects.rename", projects_rename)
+    server.register("projects.set_archived", projects_set_archived)
+    server.register("projects.delete", projects_delete)
     server.register("audio.import", audio_import)
     server.register("jobs.list", jobs_list)
     server.register("jobs.cancel", jobs_cancel)

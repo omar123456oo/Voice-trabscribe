@@ -39,10 +39,10 @@
       <span class="gauge__sub">{{ i18n.t('dashboard.recordingsOf', { total: num(s.totalRecordings) }) }}</span>
     }
   </div>
-  <div class="gauge" data-testid="metric-active">
+  <a class="gauge gauge--link" routerLink="/jobs" data-testid="metric-active">
     <span class="gauge__value">{{ s ? num(activeJobs()) : '–' }}</span>
     <span class="gauge__label">{{ i18n.t('dashboard.tasksActive') }}</span>
-  </div>
+  </a>
   <div class="gauge" [class.gauge--alert]="s && s.jobs.failed > 0" data-testid="metric-failed">
     <span class="gauge__value">{{ s ? num(s.jobs.failed) : '–' }}</span>
     <span class="gauge__label">{{ i18n.t('dashboard.tasksFailed') }}</span>
@@ -65,7 +65,7 @@
         @for (p of s.recentProjects; track p.id) {
           <li class="projects__row">
             <span class="material-symbols-outlined projects__icon" aria-hidden="true">folder</span>
-            <span class="projects__name" dir="auto">{{ p.name }}</span>
+            <a class="projects__name" dir="auto" [routerLink]="['/projects', p.id]">{{ p.name }}</a>
             <span class="projects__date">{{ i18n.t('dashboard.updated', { date: date(p.updatedAt) }) }}</span>
           </li>
         }

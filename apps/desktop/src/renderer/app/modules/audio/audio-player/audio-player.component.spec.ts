@@ -22,6 +22,9 @@ const rec: RecordingDto = {
   createdAt: '2026-12-04T00:00:00Z',
 };
 
+// jsdom has no canvas; the waveform skips drawing when there is no 2D context.
+HTMLCanvasElement.prototype.getContext = (() => null) as never;
+
 async function render() {
   TestBed.configureTestingModule({
     imports: [AudioPlayerComponent],

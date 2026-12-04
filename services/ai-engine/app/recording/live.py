@@ -152,6 +152,16 @@ class LiveRecordings:
         w.close()
         _delete(self.db, self.data_dir, recording_id)
 
+    def discard_project(self, project_id: str) -> None:
+        """Stop and delete any recording in progress for a project (used before deleting the project)."""
+        with session_scope(self.db) as s:
+            ids = set(s.scalars(select(Recording.id).where(Recording.project_id == project_id)))
+        for rid in [r for r in list(self._open) if r in ids]:
+            try:
+                self.discard(rid)
+            except EngineError:
+                pass
+
     def close_all(self) -> None:
         """Engine shutdown: patch headers but leave status 'recording' so the next start recovers them."""
         with self._lock:

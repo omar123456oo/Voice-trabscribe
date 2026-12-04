@@ -124,6 +124,8 @@ export const jobSchema = z.object({
   projectId: uuid.nullable(),
   recordingId: uuid.nullable(),
   jobType: jobTypeSchema,
+  /** Short human label, e.g. the imported file name. */
+  label: z.string().nullable(),
   status: jobStatusSchema,
   progress: z.number().min(0).max(1),
   stage: z.string().nullable(),

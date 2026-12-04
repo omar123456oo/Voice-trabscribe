@@ -29,12 +29,24 @@ Cleanup = Callable[[JobContext, ProcessingJob], None]
 Notify = Callable[[str, dict], None]
 
 
+def _label(j: ProcessingJob) -> str | None:
+    try:
+        params = json.loads(j.params_json or "{}")
+    except ValueError:
+        return None
+    for key in ("sourcePath", "archivePath", "destPath"):
+        if isinstance(params.get(key), str):
+            return Path(params[key]).name
+    return None
+
+
 def job_to_dto(j: ProcessingJob) -> dict:
     return {
         "id": j.id,
         "projectId": j.project_id,
         "recordingId": j.recording_id,
         "jobType": j.job_type,
+        "label": _label(j),
         "status": j.status,
         "progress": round(min(1.0, max(0.0, j.progress or 0.0)), 4),
         "stage": j.stage,

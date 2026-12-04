@@ -106,6 +106,7 @@ describe('main-handled audio channels', () => {
     projectId: PID,
     recordingId: null,
     jobType: 'import_audio',
+    label: 'a.wav',
     status: 'queued',
     progress: 0,
     stage: null,

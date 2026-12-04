@@ -6,6 +6,7 @@ const job = {
   projectId: '3f0c2f8e-6a8b-4c55-9d2e-0b9f8f0b7a12',
   recordingId: null,
   jobType: 'import_audio',
+    label: 'a.wav',
   status: 'running',
   progress: 0.5,
   stage: 'copying',

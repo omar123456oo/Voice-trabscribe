@@ -3,12 +3,14 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute } from '@angular/router';
 import type { ProjectDto, RecordingDto } from '@ovi/shared-contracts';
+import { firstValueFrom } from 'rxjs';
 import { RecorderService } from '../../../core/audio/recorder.service';
 import { EngineStatusService } from '../../../core/engine-status.service';
 import { formatDuration } from '../../../core/format';
 import { TranslationService } from '../../../core/i18n/translation.service';
 import { IpcError, IpcService } from '../../../core/ipc.service';
 import { NotificationService } from '../../../core/notification.service';
+import { ConfirmDialogComponent, type ConfirmData } from '../../../shared/confirm-dialog.component';
 import { StateMessageComponent } from '../../../shared/state-message.component';
 import { CreateProjectDialogComponent } from '../../projects/create-project-dialog/create-project-dialog.component';
 
@@ -79,8 +81,16 @@ export class LiveRecordingComponent {
   }
 
   protected async discard(): Promise<void> {
-    if (!confirm(this.i18n.t('recording.discardConfirm'))) return;
-    await this.rec.discard();
+    const ref = this.dialog?.open<ConfirmDialogComponent, ConfirmData, boolean>(ConfirmDialogComponent, {
+      data: {
+        title: this.i18n.t('recording.discard'),
+        message: this.i18n.t('recording.discardConfirm'),
+        confirmLabel: this.i18n.t('recording.discard'),
+        cancelLabel: this.i18n.t('projects.create.cancel'),
+        danger: true,
+      },
+    });
+    if (ref && (await firstValueFrom(ref.afterClosed()))) await this.rec.discard();
   }
 
   protected openCreateProject(): void {
