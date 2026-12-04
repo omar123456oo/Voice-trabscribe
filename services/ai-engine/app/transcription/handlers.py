@@ -68,8 +68,13 @@ def make_transcribe_handler(whisper_factory: WhisperFactory) -> Handler:
                 "This recording already has transcript segments",
                 data={"editedSegments": edited},
             )
-        if existing:
-            _delete_segments(ctx, recording_id)
+
+        # `existing` is non-empty here only when `replace` is true (the refusal above already covers the
+        # other case). Do NOT delete those old rows yet: decode_to_pcm and the whisper factory call below
+        # can still fail, and the old (possibly user-edited) segments must survive that failure intact.
+        # The actual deletion happens later, right before the first new segment is inserted -- i.e. only
+        # once the replacement is guaranteed to produce something.
+        old_segments_pending_replace = bool(existing)
 
         ctx.check_cancelled()
 
@@ -86,6 +91,9 @@ def make_transcribe_handler(whisper_factory: WhisperFactory) -> Handler:
             seq = 0
             for seg in segments:
                 ctx.check_cancelled()
+                if old_segments_pending_replace:
+                    _delete_segments(ctx, recording_id)
+                    old_segments_pending_replace = False
                 with session_scope(ctx.db) as s:
                     s.add(
                         TranscriptSegment(
@@ -105,7 +113,12 @@ def make_transcribe_handler(whisper_factory: WhisperFactory) -> Handler:
             with session_scope(ctx.db) as s:
                 s.get(Recording, recording_id).status = "processed"
         except BaseException:
-            _delete_segments(ctx, recording_id)
+            # Only clean up if we actually started overwriting (old rows gone, new ones partially
+            # written) or this was a from-scratch transcription (nothing old to protect). If
+            # `old_segments_pending_replace` is still true, the old edited segments were never touched
+            # and must be left alone.
+            if not old_segments_pending_replace:
+                _delete_segments(ctx, recording_id)
             raise
 
         return {"recordingId": recording_id, "segmentCount": seq}

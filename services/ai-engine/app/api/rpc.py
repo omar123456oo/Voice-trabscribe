@@ -101,7 +101,13 @@ class RpcServer:
             return
         except EngineError as e:
             if not is_notification:
-                self._error(id_, APP_ERROR, e.message, {"code": e.code, **e.data})
+                # Nest e.data under its own "data" key rather than splatting its keys into the error
+                # envelope: a future EngineError(..., data={"code": ...}) must never be able to clobber
+                # the outer "code" field.
+                payload: dict[str, Any] = {"code": e.code}
+                if e.data:
+                    payload["data"] = e.data
+                self._error(id_, APP_ERROR, e.message, payload)
             return
         except Exception:
             log.exception("unhandled error in method %s", method)

@@ -120,3 +120,31 @@ def test_transcribe_failure_does_not_mark_processed_or_leave_partial_segments(en
     with session_scope(ctx.db) as s:
         rec = s.get(Recording, recording_id)
         assert rec.status != "processed"
+
+
+def test_transcribe_replace_true_failure_keeps_old_edited_segments_intact(env_with_transcribed_and_edited_recording):
+    """Critical regression: replace=true + a failure before any new segment is produced must leave the
+    recording's prior (edited) segments untouched -- not deleted, and not replaced with a partial result."""
+    ctx, recording_id = env_with_transcribed_and_edited_recording
+    ctx.params["replace"] = True
+
+    def boom(model_dir, compute_type):
+        raise RuntimeError("whisper factory exploded")
+
+    handler = make_transcribe_handler(boom)
+    with pytest.raises(RuntimeError):
+        handler(ctx)
+
+    with session_scope(ctx.db) as s:
+        rows = list(
+            s.scalars(
+                select(TranscriptSegment)
+                .where(TranscriptSegment.recording_id == recording_id)
+                .order_by(TranscriptSegment.seq)
+            )
+        )
+        assert [r.original_text for r in rows] == ["hello"]
+        assert rows[0].edited_text == "hello there"
+        assert rows[0].is_user_modified is True
+        rec = s.get(Recording, recording_id)
+        assert rec.status != "processed"
