@@ -20,5 +20,9 @@
     "build": "npm run build -w packages/shared-contracts && npm run build -w apps/desktop",
     "dev": "npm run build && npm start -w apps/desktop",
     "e2e": "npm run e2e -w apps/desktop"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "esbuild@0.25.12": true
   }
 }
