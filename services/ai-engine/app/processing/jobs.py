@@ -289,6 +289,7 @@ class JobManager:
                 result_json=json.dumps(result, ensure_ascii=False),
                 finished_at=utc_now(),
                 recording_id=result.get("recordingId", job.recording_id),
+                project_id=job.project_id or result.get("projectId"),
             )
         except JobCancelled:
             dto = save(status="cancelled", finished_at=utc_now())

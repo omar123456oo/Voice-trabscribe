@@ -3,11 +3,21 @@
     <h1>{{ i18n.t('nav.projects') }}</h1>
     <p class="lead">{{ i18n.t('projects.lead') }}</p>
   </div>
+  <div class="head-actions">
+  <button type="button" class="btn btn--quiet" (click)="restore()" [disabled]="engine.status().state !== 'ready'"
+    data-testid="restore-project">
+    <span class="material-symbols-outlined" aria-hidden="true">unarchive</span>{{ i18n.t('projects.restore') }}
+  </button>
   <button type="button" class="btn btn--primary" (click)="create()" [disabled]="engine.status().state !== 'ready'"
     data-testid="create-project">
     <span class="material-symbols-outlined" aria-hidden="true">add</span>{{ i18n.t('dashboard.createProject') }}
   </button>
+  </div>
 </header>
+
+@if (restoring().length) {
+  <section class="panel"><ovi-job-list [jobs]="restoring()" (cancel)="cancelJob($event)" /></section>
+}
 
 <div class="filters">
   <label class="search">

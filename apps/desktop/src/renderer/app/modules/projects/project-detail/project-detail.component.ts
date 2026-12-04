@@ -130,6 +130,18 @@ export class ProjectDetailComponent {
     });
   }
 
+  protected async exportProject(): Promise<void> {
+    const p = this.project();
+    if (!p) return;
+    await this.run(async () => {
+      const job = await this.ipc.invoke('projects:export', { id: p.id });
+      if (!job) return;
+      this.jobsSvc.upsert(job);
+      this.notify?.success(this.i18n.t('projects.exportStarted'));
+      this.tab.set('history');
+    });
+  }
+
   protected async cancelJob(id: string): Promise<void> {
     await this.run(() => this.jobsSvc.cancel(id));
   }

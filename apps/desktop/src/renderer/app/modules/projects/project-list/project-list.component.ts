@@ -8,7 +8,9 @@ import { formatDate } from '../../../core/format';
 import { TranslationService } from '../../../core/i18n/translation.service';
 import { IpcService } from '../../../core/ipc.service';
 import { NotificationService } from '../../../core/notification.service';
+import { JobsService } from '../../../core/jobs.service';
 import { StateMessageComponent } from '../../../shared/state-message.component';
+import { JobListComponent } from '../../jobs/job-list.component';
 import { CreateProjectDialogComponent } from '../create-project-dialog/create-project-dialog.component';
 import { ProjectActions } from '../project-actions';
 
@@ -17,7 +19,7 @@ type StatusFilter = 'active' | 'archived' | 'all';
 @Component({
   selector: 'ovi-project-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, StateMessageComponent],
+  imports: [RouterLink, StateMessageComponent, JobListComponent],
   templateUrl: './project-list.component.html',
   styleUrl: './project-list.component.scss',
 })
@@ -28,6 +30,18 @@ export class ProjectListComponent {
   private readonly dialog = inject(MatDialog);
   private readonly notify = inject(NotificationService, { optional: true });
   private readonly actions = new ProjectActions(this.dialog, this.ipc, this.i18n);
+  private readonly jobsSvc = inject(JobsService);
+  private readonly restoreIds = signal<string[]>([]);
+  protected readonly restoring = computed(() => {
+    const ids = new Set(this.restoreIds());
+    return this.jobsSvc.jobs().filter((j) => ids.has(j.id));
+  });
+  private readonly restoredKey = computed(() =>
+    this.restoring()
+      .filter((j) => j.status === 'completed')
+      .map((j) => j.id)
+      .join(','),
+  );
 
   protected readonly filters: StatusFilter[] = ['active', 'archived', 'all'];
   protected readonly query = signal('');
@@ -43,6 +57,22 @@ export class ProjectListComponent {
       this.status();
       untracked(() => void this.load());
     });
+    effect(() => {
+      if (this.restoredKey()) untracked(() => void this.load());
+    });
+  }
+
+  protected async restore(): Promise<void> {
+    await this.run(async () => {
+      const job = await this.ipc.invoke('projects:restore', {});
+      if (!job) return;
+      this.jobsSvc.upsert(job);
+      this.restoreIds.update((ids) => [job.id, ...ids]);
+    });
+  }
+
+  protected async cancelJob(id: string): Promise<void> {
+    await this.run(() => this.jobsSvc.cancel(id));
   }
 
   async load(): Promise<void> {

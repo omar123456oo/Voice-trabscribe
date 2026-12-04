@@ -18,6 +18,7 @@ from app.database.repositories.dashboard import dashboard_stats
 from app.database.repositories.projects import ProjectsRepo, project_to_dto
 from app.database.repositories.recordings import RecordingsRepo, recording_to_dto
 from app.processing.jobs import JobManager
+from app.projects import archive
 from app.recording.live import LiveRecordings
 from app.system import hardware
 
@@ -194,6 +195,22 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     server.register("recordings.append", append_live)
     server.register("recordings.finish_live", finish_live)
     server.register("recordings.discard_live", discard_live)
+
+    def projects_export(p: dict) -> dict:
+        pid = _required_str(p, "projectId", 36)
+        dest = archive.validate_dest(p.get("destPath"))
+        with session_scope(ctx.db) as s:
+            ProjectsRepo(s).get(pid)
+        return ctx.jobs.submit("export_project", pid, {"destPath": str(dest)})
+
+    def projects_restore(p: dict) -> dict:
+        path = Path(_required_str(p, "archivePath"))
+        if not path.is_file():
+            raise EngineError("FILE_NOT_FOUND", "The backup file was not found")
+        return ctx.jobs.submit("restore_project", None, {"archivePath": str(path)})
+
+    server.register("projects.export", projects_export)
+    server.register("projects.restore", projects_restore)
     server.register("projects.get", projects_get)
     server.register("projects.rename", projects_rename)
     server.register("projects.set_archived", projects_set_archived)

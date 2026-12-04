@@ -186,5 +186,12 @@
   "errors.SELECTION_EXPIRED": "The selected files are no longer available. Choose them again.",
   "errors.ENGINE_UNAVAILABLE": "The AI engine is not running.",
   "errors.EMPTY_RECORDING": "Nothing was recorded.",
-  "errors.BUSY": "A task of this project is still stopping. Try again in a moment."
+  "errors.BUSY": "A task of this project is still stopping. Try again in a moment.",
+  "projects.export": "Export",
+  "projects.exportStarted": "Export started. Follow it in Processing history.",
+  "projects.restore": "Restore from backup",
+  "errors.ARCHIVE_UNSAFE": "The backup file contains unsafe entries and was not restored.",
+  "errors.ARCHIVE_NEWER": "This backup was made by a newer version of the application. Update the application first.",
+  "errors.ARCHIVE_INVALID": "This file is not a valid project backup.",
+  "errors.ARCHIVE_CORRUPT": "An audio file in the backup is damaged. Nothing was restored."
 }

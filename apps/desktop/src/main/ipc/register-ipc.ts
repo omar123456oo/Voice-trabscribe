@@ -10,6 +10,7 @@ import {
   type IpcChannel,
   type IpcResult,
   jobSchema,
+  projectSchema,
 } from '@ovi/shared-contracts';
 import { EngineRpcError } from '../engine/engine-client';
 import type { PathTokenStore } from '../path-tokens';
@@ -31,6 +32,10 @@ type Logger = (level: 'warn' | 'error', message: string) => void;
 export interface MainDeps {
   pickFiles: () => Promise<string[]>;
   tokens: PathTokenStore;
+  /** Save dialog for a backup; null when cancelled. */
+  pickBackupDestination?: (defaultName: string) => Promise<string | null>;
+  /** Open dialog for a backup; null when cancelled. */
+  pickBackupFile?: () => Promise<string | null>;
 }
 
 const probeResultSchema = audioCandidateSchema.omit({ token: true });
@@ -181,6 +186,20 @@ async function handle(
       contract.response,
       log,
     );
+  }
+  if (channel === 'projects:export' && deps?.pickBackupDestination) {
+    const { id } = req.data as { id: string };
+    const project = await callEngine(engine, channel, 'projects.get', { id }, projectSchema, log);
+    if (!project.ok) return project;
+    const dest = await deps.pickBackupDestination((project.data as { name: string }).name);
+    if (!dest) return { ok: true, data: null };
+    return callEngine(engine, channel, 'projects.export', { projectId: id, destPath: dest }, jobSchema, log);
+  }
+  if (channel === 'projects:restore' && deps?.pickBackupFile) {
+    if (engine.status().state !== 'ready') return fail('ENGINE_UNAVAILABLE', 'The AI engine is not running');
+    const file = await deps.pickBackupFile();
+    if (!file) return { ok: true, data: null };
+    return callEngine(engine, channel, 'projects.restore', { archivePath: file }, jobSchema, log);
   }
   if ((MAIN_HANDLED_CHANNELS as readonly string[]).includes(channel)) {
     return fail('NOT_SUPPORTED', `${channel} is not available yet`);

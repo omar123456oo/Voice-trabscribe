@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { IPC_CHANNELS, type EngineStatusDto } from '@ovi/shared-contracts';
 import { engineEventForwarder, registerIpc, type EngineLike, type IpcMainLike } from '../src/main/ipc/register-ipc';
 import { PathTokenStore } from '../src/main/path-tokens';
+import { safeFileName } from '../src/main/dialogs';
 import { EngineRpcError } from '../src/main/engine/engine-client';
 
 type Handler = (event: unknown, payload: unknown) => Promise<unknown>;
@@ -192,5 +193,81 @@ describe('recording:append', () => {
     expect(calls).toEqual([['recordings.append', { recordingId: RID, seq: 0, pcm: 'AQIDBA==' }]]);
     const odd = await handlers.get('recording:append')!(goodEvent, { recordingId: RID, seq: 1, pcm: new Uint8Array([1]) });
     expect(odd).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+  });
+});
+
+describe('project backup channels', () => {
+  const PID = '3f0c2f8e-6a8b-4c55-9d2e-0b9f8f0b7a11';
+  const job = {
+    id: '4f0c2f8e-6a8b-4c55-9d2e-0b9f8f0b7a12',
+    projectId: PID,
+    recordingId: null,
+    jobType: 'export_project',
+    label: 'x.oviproj',
+    status: 'queued',
+    progress: 0,
+    stage: null,
+    errorMessage: null,
+    createdAt: '2026-12-04T00:00:00Z',
+    startedAt: null,
+    finishedAt: null,
+  };
+
+  function setupBackup(dest: string | null, file: string | null) {
+    const handlers = new Map<string, Handler>();
+    const ipcMain: IpcMainLike = { handle: (c, fn) => void handlers.set(c, fn as Handler) };
+    const calls: [string, unknown][] = [];
+    const names: string[] = [];
+    const engine: EngineLike = {
+      status: () => ({ state: 'ready' }),
+      restart: async () => undefined,
+      client: () =>
+        ({
+          call: async (m: string, p?: unknown) => {
+            calls.push([m, p]);
+            if (m === 'projects.get') return { ...project, id: PID, name: 'تمرين: الشمال/1' };
+            if (m === 'projects.export') return job;
+            if (m === 'projects.restore') return { ...job, projectId: null, jobType: 'restore_project' };
+            throw new Error(m);
+          },
+        }) as never,
+    };
+    registerIpc(ipcMain, engine, () => undefined, {
+      pickFiles: async () => [],
+      tokens: new PathTokenStore(),
+      pickBackupDestination: async (n) => (names.push(n), dest),
+      pickBackupFile: async () => file,
+    });
+    return { handlers, calls, names };
+  }
+
+  it('projects:export asks where to save and starts an export job', async () => {
+    const { handlers, calls, names } = setupBackup('/home/u/b.oviproj', null);
+    const r = await handlers.get('projects:export')!(goodEvent, { id: PID });
+    expect(r).toEqual({ ok: true, data: job });
+    expect(names).toEqual(['تمرين: الشمال/1']);
+    expect(calls[1]).toEqual(['projects.export', { projectId: PID, destPath: '/home/u/b.oviproj' }]);
+  });
+
+  it('cancelled dialogs return null and start nothing', async () => {
+    const { handlers, calls } = setupBackup(null, null);
+    expect(await handlers.get('projects:export')!(goodEvent, { id: PID })).toEqual({ ok: true, data: null });
+    expect(await handlers.get('projects:restore')!(goodEvent, {})).toEqual({ ok: true, data: null });
+    expect(calls.map((c) => c[0])).toEqual(['projects.get']);
+  });
+
+  it('projects:restore starts a restore job for the chosen file', async () => {
+    const { handlers, calls } = setupBackup(null, '/home/u/b.oviproj');
+    const r = (await handlers.get('projects:restore')!(goodEvent, {})) as { ok: boolean; data: { jobType: string } };
+    expect(r.data.jobType).toBe('restore_project');
+    expect(calls).toEqual([['projects.restore', { archivePath: '/home/u/b.oviproj' }]]);
+  });
+});
+
+describe('safeFileName', () => {
+  it('removes characters Windows forbids', () => {
+    expect(safeFileName('تمرين: الشمال/1?')).toBe('تمرين الشمال 1');
+    expect(safeFileName('a<b>c|d"e*.')).toBe('a b c d e');
+    expect(safeFileName('   ')).toBe('project');
   });
 });

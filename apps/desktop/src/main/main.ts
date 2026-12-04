@@ -5,7 +5,7 @@ import { app, BrowserWindow, ipcMain, Menu, protocol, session } from 'electron';
 import log from 'electron-log/main';
 import type { EngineStatusDto } from '@ovi/shared-contracts';
 import { EngineProcess, resolveEnginePaths, resolveFfmpegDir } from './engine/engine-process';
-import { pickAudioFiles } from './dialogs';
+import { pickAudioFiles, pickBackupDestination, pickBackupFile } from './dialogs';
 import { engineEventForwarder, registerIpc } from './ipc/register-ipc';
 import { createMediaHandler, MEDIA_SCHEME, type MediaVariant } from './media-protocol';
 import { PathTokenStore } from './path-tokens';
@@ -144,7 +144,12 @@ app.whenReady().then(async () => {
   registerAppProtocol();
   registerMediaProtocol();
   const logIpc = (level: 'warn' | 'error', m: string) => log[level](m);
-  registerIpc(ipcMain, engine, logIpc, { pickFiles: () => pickAudioFiles(mainWindow), tokens: new PathTokenStore() });
+  registerIpc(ipcMain, engine, logIpc, {
+    pickFiles: () => pickAudioFiles(mainWindow),
+    tokens: new PathTokenStore(),
+    pickBackupDestination: (name) => pickBackupDestination(mainWindow, name),
+    pickBackupFile: () => pickBackupFile(mainWindow),
+  });
   engine.on(
     'notification',
     engineEventForwarder((channel, payload) => {

@@ -32,6 +32,9 @@
       <a class="btn btn--primary" [routerLink]="['/import']" [queryParams]="{ projectId: p.id }" data-testid="import">
         <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>{{ i18n.t('nav.importAudio') }}
       </a>
+      <button type="button" class="btn btn--quiet" (click)="exportProject()" data-testid="export">
+        <span class="material-symbols-outlined" aria-hidden="true">archive</span>{{ i18n.t('projects.export') }}
+      </button>
       <button type="button" class="icon-btn" (click)="rename()" [title]="i18n.t('projects.rename.title')"
         [attr.aria-label]="i18n.t('projects.rename.title')">
         <span class="material-symbols-outlined" aria-hidden="true">edit</span>

@@ -93,3 +93,41 @@ test('media protocol refuses paths that are not recordings', async () => {
     await app.close();
   }
 });
+
+test('export a project to .oviproj and restore it', async () => {
+  const dataDir = freshDataDir();
+  const { tone } = makeFixtures();
+  const backup = join(mkdtempSync(join(tmpdir(), 'ovi e2e backup ')), 'نسخة.oviproj');
+  const { app, page } = await launch(dataDir);
+  try {
+    await waitEngineReady(page);
+    await page.getByRole('link', { name: 'Projects' }).click();
+    await page.getByTestId('create-project').click();
+    await page.getByTestId('project-name').fill('Backup me');
+    await page.getByTestId('create-submit').click();
+    await page.getByRole('link', { name: 'Backup me' }).click();
+    await page.getByTestId('import').click();
+    await stubOpenDialog(app, [tone]);
+    await page.getByTestId('pick-files').click();
+    await page.getByTestId('import-selected').click();
+    await page.getByRole('link', { name: 'Open project' }).click();
+    await expect(page.getByTestId('recording-status')).toHaveText('Ready', { timeout: 20_000 });
+
+    await app.evaluate(({ dialog }, p) => {
+      dialog.showSaveDialog = (async () => ({ canceled: false, filePath: p })) as typeof dialog.showSaveDialog;
+    }, backup);
+    await page.getByTestId('export').click();
+    await expect(page.locator('[data-testid="job-list"] tr[data-status="completed"]', { hasText: 'نسخة.oviproj' })).toBeVisible({ timeout: 20_000 });
+    expect(existsSync(backup)).toBe(true);
+
+    await page.getByRole('link', { name: 'Projects' }).first().click();
+    await stubOpenDialog(app, [backup]);
+    await page.getByTestId('restore-project').click();
+    await expect(page.getByRole('link', { name: 'Backup me (restored)' })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('link', { name: 'Backup me (restored)' }).click();
+    await expect(page.getByTestId('recording-status')).toHaveText('Ready');
+    await expect(page.getByTestId('player').getByTestId('player-time')).toContainText('/ 00:00:06');
+  } finally {
+    await app.close();
+  }
+});

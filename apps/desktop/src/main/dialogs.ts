@@ -16,3 +16,34 @@ export async function pickAudioFiles(win: BrowserWindow | null): Promise<string[
   const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
   return r.canceled ? [] : r.filePaths.slice(0, MAX_PICKED_FILES);
 }
+
+/** Characters Windows does not allow in file names, plus control characters. */
+export function safeFileName(name: string): string {
+  // eslint-disable-next-line no-control-regex
+  const cleaned = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
+  return cleaned.slice(0, 120) || 'project';
+}
+
+/** Save dialog for a project backup. Returns the chosen path (ending in .oviproj) or null. */
+export async function pickBackupDestination(win: BrowserWindow | null, defaultName: string): Promise<string | null> {
+  const options: Electron.SaveDialogOptions = {
+    title: 'Export project',
+    defaultPath: `${safeFileName(defaultName)}.oviproj`,
+    filters: [{ name: 'Project backup', extensions: ['oviproj'] }],
+    properties: ['showOverwriteConfirmation', 'createDirectory'],
+  };
+  const r = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+  if (r.canceled || !r.filePath) return null;
+  return r.filePath.toLowerCase().endsWith('.oviproj') ? r.filePath : `${r.filePath}.oviproj`;
+}
+
+/** Open dialog for a project backup. */
+export async function pickBackupFile(win: BrowserWindow | null): Promise<string | null> {
+  const options: Electron.OpenDialogOptions = {
+    title: 'Restore project',
+    properties: ['openFile'],
+    filters: [{ name: 'Project backup', extensions: ['oviproj'] }],
+  };
+  const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  return r.canceled || r.filePaths.length === 0 ? null : r.filePaths[0];
+}
