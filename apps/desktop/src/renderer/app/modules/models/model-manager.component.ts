@@ -4,7 +4,7 @@ import type { ModelDto } from '@ovi/shared-contracts';
 import { firstValueFrom } from 'rxjs';
 import { EngineStatusService } from '../../core/engine-status.service';
 import { describeError } from '../../core/errors';
-import { formatBytes, formatDate } from '../../core/format';
+import { formatBytes } from '../../core/format';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { IpcService } from '../../core/ipc.service';
 import { NotificationService } from '../../core/notification.service';
@@ -36,7 +36,8 @@ export class ModelManagerComponent {
     const rec = this.recommended();
     const list = this.models();
     if (!rec || !list) return false;
-    return !list.some((m) => m.name === rec.modelKey && m.status !== 'invalid');
+    const installedName = `whisper-${rec.modelKey}`;
+    return !list.some((m) => m.name === installedName && m.status !== 'invalid');
   });
 
   constructor() {
@@ -94,9 +95,5 @@ export class ModelManagerComponent {
 
   protected size(bytes: number): string {
     return formatBytes(bytes, this.locale());
-  }
-
-  protected date(iso: string): string {
-    return formatDate(iso, this.locale());
   }
 }

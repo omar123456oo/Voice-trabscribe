@@ -17,7 +17,8 @@ const M: ModelDto = {
   status: 'installed',
   installedAt: '2026-12-04T00:00:00Z',
 };
-const RECOMMENDED = { modelKey: 'whisper-small', reason: 'Best balance of speed and accuracy for Arabic.' };
+// modelKey is the bare catalog key (engine's models.recommended), not the installed "whisper-<key>" name.
+const RECOMMENDED = { modelKey: 'small', reason: 'Best balance of speed and accuracy for Arabic.' };
 
 async function render(opts: { models?: ModelDto[]; recommended?: typeof RECOMMENDED; confirm?: boolean; token?: string | null } = {}) {
   const models = opts.models ?? [];
