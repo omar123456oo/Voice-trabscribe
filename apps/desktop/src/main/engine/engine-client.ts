@@ -7,6 +7,7 @@ export class EngineRpcError extends Error {
     readonly rpcCode: number,
     message: string,
     readonly appCode: string = mapRpcCode(rpcCode),
+    readonly data?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'EngineRpcError';
@@ -97,7 +98,13 @@ export class EngineClient {
   private onLine(raw: string): void {
     const line = raw.trim();
     if (!line) return;
-    let msg: { id?: number; method?: string; params?: unknown; result?: unknown; error?: { code: number; message: string; data?: { code?: string } } };
+    let msg: {
+      id?: number;
+      method?: string;
+      params?: unknown;
+      result?: unknown;
+      error?: { code: number; message: string; data?: { code?: string; data?: Record<string, unknown> } };
+    };
     try {
       msg = JSON.parse(line);
     } catch {
@@ -117,7 +124,14 @@ export class EngineClient {
     clearTimeout(p.timer);
     this.pending.delete(msg.id as number);
     if (msg.error) {
-      p.reject(new EngineRpcError(msg.error.code, msg.error.message, msg.error.data?.code ?? mapRpcCode(msg.error.code)));
+      p.reject(
+        new EngineRpcError(
+          msg.error.code,
+          msg.error.message,
+          msg.error.data?.code ?? mapRpcCode(msg.error.code),
+          msg.error.data?.data,
+        ),
+      );
     } else {
       p.resolve(msg.result);
     }

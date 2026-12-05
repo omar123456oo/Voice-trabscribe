@@ -36,12 +36,14 @@ export interface MainDeps {
   pickBackupDestination?: (defaultName: string) => Promise<string | null>;
   /** Open dialog for a backup; null when cancelled. */
   pickBackupFile?: () => Promise<string | null>;
+  /** Directory picker for a local model package; null when cancelled. */
+  pickModelPackage?: () => Promise<string | null>;
 }
 
 const probeResultSchema = audioCandidateSchema.omit({ token: true });
 
-function fail(code: string, message: string): IpcResult<never> {
-  return { ok: false, error: { code, message } };
+function fail(code: string, message: string, data?: Record<string, unknown>): IpcResult<never> {
+  return { ok: false, error: data ? { code, message, data } : { code, message } };
 }
 
 function senderUrl(event: unknown): string | undefined {
@@ -100,7 +102,7 @@ async function callEngine(
     }
     return { ok: true, data: res.data };
   } catch (e) {
-    if (e instanceof EngineRpcError) return fail(e.appCode, e.message);
+    if (e instanceof EngineRpcError) return fail(e.appCode, e.message, e.data);
     log('error', `ipc ${channel} failed: ${(e as Error).stack ?? e}`);
     return fail('INTERNAL', 'Unexpected error');
   }
@@ -138,6 +140,33 @@ async function importFiles(
     ipcContract['audio:import'].response,
     log,
   );
+}
+
+async function pickModelPackage(engine: EngineLike, deps: MainDeps, log: Logger): Promise<IpcResult<unknown>> {
+  if (engine.status().state !== 'ready') {
+    return fail('ENGINE_UNAVAILABLE', 'The AI engine is not running');
+  }
+  try {
+    const dir = await deps.pickModelPackage!();
+    if (!dir) return { ok: true, data: null };
+    return { ok: true, data: { token: deps.tokens.issue(dir) } };
+  } catch (e) {
+    log('error', `ipc models:pick-package failed: ${(e as Error).stack ?? e}`);
+    return fail('INTERNAL', 'Unexpected error');
+  }
+}
+
+async function installModel(
+  engine: EngineLike,
+  deps: MainDeps,
+  req: { token: string },
+  log: Logger,
+): Promise<IpcResult<unknown>> {
+  const path = deps.tokens.resolve(req.token);
+  if (path === null) {
+    return fail('SELECTION_EXPIRED', 'The selected folder is no longer available. Select it again.');
+  }
+  return callEngine(engine, 'models:install', 'models.install', { path }, ipcContract['models:install'].response, log);
 }
 
 async function handle(
@@ -200,6 +229,12 @@ async function handle(
     const file = await deps.pickBackupFile();
     if (!file) return { ok: true, data: null };
     return callEngine(engine, channel, 'projects.restore', { archivePath: file }, jobSchema, log);
+  }
+  if (channel === 'models:pick-package' && deps?.pickModelPackage) {
+    return pickModelPackage(engine, deps, log);
+  }
+  if (channel === 'models:install' && deps) {
+    return installModel(engine, deps, req.data as { token: string }, log);
   }
   if ((MAIN_HANDLED_CHANNELS as readonly string[]).includes(channel)) {
     return fail('NOT_SUPPORTED', `${channel} is not available yet`);
