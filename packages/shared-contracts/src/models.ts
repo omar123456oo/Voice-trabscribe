@@ -117,7 +117,7 @@ export const audioCandidateSchema = z.object({
 });
 export type AudioCandidateDto = z.infer<typeof audioCandidateSchema>;
 
-export const jobTypeSchema = z.enum(['import_audio', 'export_project', 'restore_project']);
+export const jobTypeSchema = z.enum(['import_audio', 'export_project', 'restore_project', 'transcribe']);
 export const jobStatusSchema = z.enum(['queued', 'running', 'completed', 'failed', 'cancelled']);
 export const jobSchema = z.object({
   id: uuid,

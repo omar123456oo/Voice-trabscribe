@@ -111,6 +111,7 @@
   "jobs.type.import_audio": "Import audio",
   "jobs.type.export_project": "Export project",
   "jobs.type.restore_project": "Restore project",
+  "jobs.type.transcribe": "Transcribe",
   "jobs.state.queued": "Waiting",
   "jobs.state.running": "Running",
   "jobs.state.completed": "Done",
@@ -210,5 +211,19 @@
   "errors.ARCHIVE_UNSAFE": "The backup file contains unsafe entries and was not restored.",
   "errors.ARCHIVE_NEWER": "This backup was made by a newer version of the application. Update the application first.",
   "errors.ARCHIVE_INVALID": "This file is not a valid project backup.",
-  "errors.ARCHIVE_CORRUPT": "An audio file in the backup is damaged. Nothing was restored."
+  "errors.ARCHIVE_CORRUPT": "An audio file in the backup is damaged. Nothing was restored.",
+  "transcription.transcribe": "Transcribe",
+  "transcription.started": "Transcription started. Follow it in Processing history.",
+  "transcription.dialog.title": "Transcribe recording",
+  "transcription.dialog.model": "Model",
+  "transcription.dialog.language": "Language",
+  "transcription.dialog.language.auto": "Detect automatically",
+  "transcription.dialog.language.ar": "Arabic",
+  "transcription.dialog.language.en": "English",
+  "transcription.dialog.vocabulary": "Vocabulary hints (optional)",
+  "transcription.dialog.submit": "Start transcription",
+  "transcription.replace.title": "Replace existing transcript?",
+  "transcription.replace.message": "This recording already has a transcript, with {count} segment(s) edited by hand. Transcribing again replaces it and loses those edits.",
+  "transcription.replace.confirm": "Replace and transcribe",
+  "errors.ALREADY_TRANSCRIBED": "This recording already has a transcript."
 }

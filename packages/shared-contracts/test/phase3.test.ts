@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { IPC_CHANNELS } from '../src/allowlist';
-import { modelSchema, modelKindSchema, modelStatusSchema, transcriptSegmentSchema } from '../src/models';
+import { modelSchema, modelKindSchema, modelStatusSchema, transcriptSegmentSchema, jobTypeSchema } from '../src/models';
 
 const MODEL = {
   id: '3f0c2f8e-6a8b-4c55-9d2e-0b9f8f0b7a11',
@@ -61,6 +61,12 @@ describe('phase 3 transcript segment schema', () => {
   it('accepts a user-edited segment', () => {
     const edited = { ...SEGMENT, editedText: 'مرحبا بكم جميعا', isUserModified: true };
     expect(transcriptSegmentSchema.parse(edited)).toEqual(edited);
+  });
+});
+
+describe('phase 3 job type schema', () => {
+  it('accepts the transcribe job type', () => {
+    expect(jobTypeSchema.parse('transcribe')).toBe('transcribe');
   });
 });
 

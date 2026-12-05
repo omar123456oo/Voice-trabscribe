@@ -111,6 +111,7 @@
   "jobs.type.import_audio": "استيراد صوت",
   "jobs.type.export_project": "تصدير مشروع",
   "jobs.type.restore_project": "استعادة مشروع",
+  "jobs.type.transcribe": "نسخ نصي",
   "jobs.state.queued": "بالانتظار",
   "jobs.state.running": "قيد التنفيذ",
   "jobs.state.completed": "اكتملت",
@@ -210,5 +211,19 @@
   "errors.ARCHIVE_UNSAFE": "تحتوي النسخة الاحتياطية على عناصر غير آمنة ولم تُستعَد.",
   "errors.ARCHIVE_NEWER": "أُنشئت هذه النسخة بإصدار أحدث من التطبيق. حدّث التطبيق أولًا.",
   "errors.ARCHIVE_INVALID": "هذا الملف ليس نسخة احتياطية صالحة لمشروع.",
-  "errors.ARCHIVE_CORRUPT": "ملف صوتي في النسخة الاحتياطية تالف. لم يُستعَد شيء."
+  "errors.ARCHIVE_CORRUPT": "ملف صوتي في النسخة الاحتياطية تالف. لم يُستعَد شيء.",
+  "transcription.transcribe": "نسخ نصي",
+  "transcription.started": "بدأ النسخ النصي. تابعه في سجلّ المعالجة.",
+  "transcription.dialog.title": "نسخ التسجيل نصيًا",
+  "transcription.dialog.model": "النموذج",
+  "transcription.dialog.language": "اللغة",
+  "transcription.dialog.language.auto": "اكتشاف تلقائي",
+  "transcription.dialog.language.ar": "العربية",
+  "transcription.dialog.language.en": "الإنجليزية",
+  "transcription.dialog.vocabulary": "كلمات مساعدة (اختياري)",
+  "transcription.dialog.submit": "بدء النسخ النصي",
+  "transcription.replace.title": "استبدال النسخة النصية الحالية؟",
+  "transcription.replace.message": "يحتوي هذا التسجيل على نسخة نصية بها {count} جزء/أجزاء عُدِّلت يدويًا. إعادة النسخ النصي تستبدلها وتفقد تلك التعديلات.",
+  "transcription.replace.confirm": "استبدال والنسخ",
+  "errors.ALREADY_TRANSCRIBED": "هذا التسجيل لديه نسخة نصية بالفعل."
 }
