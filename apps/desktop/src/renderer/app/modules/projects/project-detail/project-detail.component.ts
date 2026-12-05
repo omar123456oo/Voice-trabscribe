@@ -50,8 +50,9 @@ export class ProjectDetailComponent {
   protected readonly activeImports = computed(() => this.history().filter((j) => j.status === 'queued' || j.status === 'running'));
   protected readonly selected = computed(() => this.recordings()?.find((r) => r.id === this.selectedId()) ?? null);
   protected readonly player = viewChild(AudioPlayerComponent);
-  /** Changes whenever a job of this project finishes, to refresh the recordings. */
-  private readonly finishedKey = computed(() =>
+  /** Changes whenever a job of this project finishes, to refresh the recordings and the transcript
+   * panel (a re-transcribe keeps the same recording id, so it would otherwise never reload, I6). */
+  protected readonly finishedKey = computed(() =>
     this.history()
       .filter((j) => j.status === 'completed' || j.status === 'failed' || j.status === 'cancelled')
       .map((j) => j.id)

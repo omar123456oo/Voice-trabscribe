@@ -80,6 +80,25 @@ test('import, transcribe against the fake engine, edit a segment, and see it per
     const persisted = (await invoke<TranscriptSegmentDto[]>(page, 'transcripts:list', { recordingId })).find((s) => s.id === target.id)!;
     expect(persisted.editedText).toBe('Edited by the e2e test.');
     expect(persisted.originalText).toBe(target.originalText);
+
+    // Re-transcribing the same (already-transcribed, hand-edited) recording must ask for
+    // confirmation (C1: the fake engine now refuses transcription.start the same way the real
+    // engine does, instead of silently replacing), and the transcript panel must refresh once the
+    // replace job finishes (I6), picking up the new canned segments in place of the edited ones.
+    await page.getByTestId('transcribe').click();
+    await page.getByTestId('transcribe-submit').click();
+    await expect(page.getByTestId('confirm-message')).toBeVisible();
+    await page.getByTestId('confirm-ok').click();
+
+    await page.getByTestId('tab-history').click();
+    await expect(page.locator('[data-testid="job-list"] tr[data-status="completed"]')).toHaveCount(3, { timeout: 30_000 });
+    await page.getByTestId('tab-recordings').click();
+
+    await expect(page.getByTestId('transcript')).toBeVisible();
+    await expect(page.locator('[data-testid="transcript-segments"] li[data-segment]')).toHaveCount(2);
+    const afterReplace = await invoke<TranscriptSegmentDto[]>(page, 'transcripts:list', { recordingId });
+    expect(afterReplace.every((s) => !s.isUserModified)).toBe(true);
+    expect(afterReplace.some((s) => s.id === target.id)).toBe(false);
   } finally {
     await app.close();
   }

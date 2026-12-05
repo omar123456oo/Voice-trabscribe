@@ -84,6 +84,15 @@ describe('EngineClient', () => {
     child.kill();
   });
 
+  it('a per-call timeoutMs overrides the client default (I5: models:install needs more room)', async () => {
+    const child = spawnFake();
+    // Default timeout is short; this call's own override is long enough to survive the sleep.
+    const client = track(new EngineClient(child, { timeoutMs: 200 }));
+    const result = await client.call('sleep', { seconds: 0.5 }, { timeoutMs: 5_000 });
+    expect(result).toEqual({ method: 'sleep', params: { seconds: 0.5 } });
+    child.kill();
+  });
+
   it('pending calls reject when engine exits', async () => {
     const child = spawnFake();
     const client = track(new EngineClient(child));

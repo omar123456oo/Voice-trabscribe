@@ -11,7 +11,7 @@
 | Area | What works |
 |---|---|
 | Model catalog | 4 faster-whisper sizes (`small`, `medium`, `large-v3-turbo`, `large-v3`), MIT-licensed CTranslate2 conversions, fetched by `scripts/fetch-models.mjs`; a hardware-based recommendation (CPU threads, RAM) picks a sane default |
-| Model registry | Install from a local package (native folder picker, single-use token, hash/shape verification), list with status (installed / verified / invalid), remove |
+| Model registry | Install from a local package (native folder picker, single-use token, hash/shape verification), list, remove. Accepts both the original manifest shape and the shape `scripts/fetch-models.mjs` actually writes (`files[].name`, no top-level hash/size); `kind`, `name` and `version` are validated and path-traversal-safe before any file is written; a leftover directory from an interrupted install (no matching DB row) is replaced rather than blocking reinstall; the copy itself is atomic (temp dir + rename). The `status` field's schema allows `installed` / `verified` / `invalid`, but only `verified` is ever produced today: nothing re-verifies an installed model later, so `invalid` is unused |
 | Model Manager screen | Renderer screen listing installed models, recommended-model badge, install / remove actions, Arabic / English |
 | Transcription engine | faster-whisper on CPU; Arabic, English, mixed (code-switched) and auto language detection; runs as a background `transcribe` job like import/export |
 | Transcripts | Per-segment storage (start/end time, original text, speaker placeholder, confidence); edit a segment's text, revert to the original; re-transcribing an already-transcribed recording asks for confirmation and reports how many edited segments would be replaced |
@@ -73,7 +73,9 @@
 - Installer packaging is Phase 7. The app runs from source with `npm run dev`.
 - Minimum hardware confirmed by the owner: 4-core CPU, 8 GB RAM, no GPU. All performance decisions target this floor.
 - No Windows machine available yet for Windows verification; Linux is the only platform tested so far.
-- No owner-supplied Pilot / GCI radio recordings exist yet, so real-world transcription accuracy (WER/CER, Arabic/English code-switching) is unmeasured. Task 11 evaluates this on real audio.
+- No owner-supplied Pilot / GCI radio recordings exist yet, so real-world transcription accuracy (WER/CER, Arabic/English code-switching) on actual radio-traffic audio is unmeasured. Task 11 evaluates WER/CER on the public FLEURS Arabic/English read-speech benchmark, not on Pilot/GCI radio audio -- it establishes a baseline accuracy figure for faster-whisper on clean read speech, not on this project's real target domain.
+- Project backup/restore (`app/projects/archive.py`, Phase 2 code) does not include transcript segments or edits in the exported archive: restoring a project loses all transcription work (edits and the transcript itself) with no warning, and the restored recording is left at its pre-transcription status. Extending the backup format to cover this is deferred past this fix wave.
+- Installing `large-v3` (about 3 GB) may still be slow or timeout-prone on the 4-core/8 GB hardware floor even with the longer `models:install` call timeout and atomic copy added in this fix wave -- `small` or `medium` is recommended on that hardware for now.
 - The model catalog ships 4 sizes (`small`, `medium`, `large-v3-turbo`, `large-v3`), but only `small` is practical to fetch and test on this machine's bandwidth/disk during development.
 - The end-to-end transcription flow (`apps/desktop/e2e/transcription.spec.ts`) runs against the fake engine fixture (`apps/desktop/test/fixtures/fake-engine`, selected with `OVI_ENGINE_DIR`/`OVI_PYTHON`), not real faster-whisper inference. It proves the IPC/UI wiring (import → transcribe → edit → persist) end to end, not transcription quality or real model behaviour — Task 11 covers that.
 - The recording screen's "Live transcription" toggle still reads "Available in Phase 3"; batch transcription (import/record, then transcribe) is now available, but the toggle itself stays disabled since live (streaming) transcription is not implemented.
@@ -83,9 +85,9 @@
 | Suite | Command | Result |
 |---|---|---|
 | Shared contracts | `npm run test:contracts` | 25 passed |
-| AI engine (pytest) | `npm run test:engine` | 151 passed |
-| Electron main (vitest) | `npm run test:main -w apps/desktop` | 62 passed |
-| Renderer (Angular + vitest) | `npm run test:renderer -w apps/desktop` | 51 passed |
+| AI engine (pytest) | `npm run test:engine` | 166 passed |
+| Electron main (vitest) | `npm run test:main -w apps/desktop` | 64 passed |
+| Renderer (Angular + vitest) | `npm run test:renderer -w apps/desktop` | 53 passed |
 | End-to-end, online | `npm run e2e` | 20 passed |
 | End-to-end, **offline** (network namespace with loopback only) | `node scripts/e2e-offline.mjs` | 20 passed |
 | Lint / type-check | `uv run ruff check .`, `npm run typecheck -w apps/desktop`, `ng build` (strict templates) | clean |
@@ -98,7 +100,7 @@ test was fixed to match: it now asserts the Model Manager's own honest empty sta
 `planned-state` assertion for `speakers` (still `PlannedScreenComponent`, Phase 4), so the test still
 covers both a feature that is now real and a screen that is still genuinely planned.
 
-End-to-end coverage added in Phase 3: create a project, import an audio fixture against the fake AI-engine fixture, select the recording, open the transcribe dialog with one fake installed model, submit, wait for the job to complete, confirm the transcript panel shows the two canned segments, edit one segment's text, and confirm the edit (and the unchanged `originalText`) survives a renderer reload.
+End-to-end coverage added in Phase 3: create a project, import an audio fixture against the fake AI-engine fixture, select the recording, open the transcribe dialog with one fake installed model, submit, wait for the job to complete, confirm the transcript panel shows the two canned segments, edit one segment's text, and confirm the edit (and the unchanged `originalText`) survives a renderer reload. Then re-transcribe the same (already-transcribed, hand-edited) recording: confirm the replace-confirmation dialog appears, confirm it, wait for the replace job to complete, and confirm the transcript panel refreshes to the new segments without the user's manual reload (the fake engine now refuses `transcription.start` without `replace: true` the same way the real engine does).
 
 End-to-end coverage added in Phase 2: import of WAV / MP3 / M4A / FLAC with exact durations and byte-identical read-only originals; refusal of a fake file; live recording 3 s + pause + 2 s = 5 s; recovery and playback after the app is killed during recording; cancel of a queued import; rename, search, archive, delete; export and restore; playback over `ovi-media://`; refusal of media URLs that are not recordings.
 

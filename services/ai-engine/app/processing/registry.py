@@ -35,6 +35,6 @@ def build_job_manager(
             "import_audio": lambda ctx, job: handlers.cleanup_import(ctx, job.recording_id),
             "export_project": archive.cleanup_export,
             "restore_project": archive.cleanup_restore,
-            "transcribe": lambda ctx, job: transcription_handlers.cleanup_transcribe(ctx, job.recording_id),
+            "transcribe": lambda ctx, job: transcription_handlers.cleanup_transcribe(ctx, job.recording_id, job.id),
         },
     )

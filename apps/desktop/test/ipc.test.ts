@@ -211,14 +211,16 @@ describe('main-handled model channels', () => {
     const handlers = new Map<string, Handler>();
     const ipcMain: IpcMainLike = { handle: (c, fn) => void handlers.set(c, fn as Handler) };
     const calls: [string, unknown][] = [];
+    const callOpts: unknown[] = [];
     const tokens = new PathTokenStore();
     const engine: EngineLike = {
       status: () => ({ state: 'ready' }),
       restart: async () => undefined,
       client: () =>
         ({
-          call: async (m: string, p?: unknown) => {
+          call: async (m: string, p?: unknown, opts?: unknown) => {
             calls.push([m, p]);
+            callOpts.push(opts);
             if (m === 'models.install') return model;
             throw new Error('unexpected');
           },
@@ -229,7 +231,7 @@ describe('main-handled model channels', () => {
       tokens,
       pickModelPackage: async () => picked,
     });
-    return { handlers, calls, tokens };
+    return { handlers, calls, callOpts, tokens };
   }
 
   it('models:pick-package issues a token for the chosen directory', async () => {
@@ -253,6 +255,14 @@ describe('main-handled model channels', () => {
     const r = await handlers.get('models:install')!(goodEvent, { token: t });
     expect(r).toEqual({ ok: true, data: model });
     expect(calls).toEqual([['models.install', { path: '/home/u/models/whisper-small' }]]);
+  });
+
+  it('models:install uses a longer call timeout than the default (I5): hashing/copying a multi-GB package can exceed it', async () => {
+    const { handlers, callOpts, tokens } = setupModels(null);
+    const t = tokens.issue('/home/u/models/whisper-small');
+    await handlers.get('models:install')!(goodEvent, { token: t });
+    expect(callOpts).toHaveLength(1);
+    expect((callOpts[0] as { timeoutMs?: number } | undefined)?.timeoutMs).toBeGreaterThan(30_000);
   });
 
   it('models:install rejects an expired or unknown token', async () => {

@@ -28,9 +28,13 @@ WhisperFactory = Callable[[Path, str], WhisperEngineLike]
 Handler = Callable[[JobContext], dict]
 
 
-def _delete_segments(ctx: JobContext, recording_id: str) -> None:
+def _delete_segments(ctx: JobContext, recording_id: str, job_id: str | None = None) -> None:
+    """Delete a recording's segments; with `job_id`, only the ones that job itself inserted."""
     with session_scope(ctx.db) as s:
-        s.execute(delete(TranscriptSegment).where(TranscriptSegment.recording_id == recording_id))
+        q = delete(TranscriptSegment).where(TranscriptSegment.recording_id == recording_id)
+        if job_id is not None:
+            q = q.where(TranscriptSegment.source_job_id == job_id)
+        s.execute(q)
 
 
 def make_transcribe_handler(whisper_factory: WhisperFactory) -> Handler:
@@ -104,11 +108,22 @@ def make_transcribe_handler(whisper_factory: WhisperFactory) -> Handler:
                             original_text=seg["text"],
                             language=seg.get("language"),
                             confidence=seg.get("confidence"),
+                            source_job_id=ctx.job_id,
                         )
                     )
                 seq += 1
                 if duration_ms:
                     ctx.progress(min(1.0, seg["endMs"] / duration_ms), "transcribing")
+
+            if seq == 0:
+                # Review Focus #1: a silent/too-quiet recording must fail with a clear message, not
+                # "succeed" with an empty transcript. Raising here (rather than returning) falls
+                # through to the `except BaseException` below, which -- because no segment was ever
+                # written -- leaves `old_segments_pending_replace` exactly as it started: still True
+                # for a `replace` that produced nothing (so the old segments are correctly left
+                # alone, composing with I2), and a no-op delete for a from-scratch transcription that
+                # had nothing to begin with.
+                raise EngineError("NO_SPEECH", "No speech was detected in this recording")
 
             with session_scope(ctx.db) as s:
                 s.get(Recording, recording_id).status = "processed"
@@ -126,7 +141,13 @@ def make_transcribe_handler(whisper_factory: WhisperFactory) -> Handler:
     return handler
 
 
-def cleanup_transcribe(ctx: JobContext, recording_id: str | None) -> None:
-    """Undo a half-finished transcription (used after an interruption, or on handler failure)."""
+def cleanup_transcribe(ctx: JobContext, recording_id: str | None, job_id: str | None) -> None:
+    """Undo a half-finished transcription after the engine restarts and finds it left 'running'.
+
+    Deletes only the segments *this* job inserted (tagged with `source_job_id` at insert time,
+    above) -- never pre-existing segments from an earlier transcription, including ones a
+    `replace` was about to swap out but had not deleted yet. The Task 4 ruling is that consent to
+    `replace` is consent to replace, not consent to lose data on a failed/interrupted attempt (I2).
+    """
     if recording_id:
-        _delete_segments(ctx, recording_id)
+        _delete_segments(ctx, recording_id, job_id)

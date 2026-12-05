@@ -106,6 +106,11 @@ class TranscriptSegment(Base):
     speaker_confidence: Mapped[float | None] = mapped_column(Float)
     is_user_modified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     updated_at: Mapped[str] = _ts()
+    # The `transcribe` job id that inserted this row, so interrupted-job cleanup (recover_interrupted)
+    # can delete only the segments *that job* wrote, never an earlier transcription's segments a
+    # `replace` had not gotten around to deleting yet (I2). Null for rows inserted before this column
+    # existed, or inserted outside a job (test fixtures/seeds).
+    source_job_id: Mapped[str | None] = mapped_column(String(36))
 
 
 class SpeakerRoleAssignment(Base):

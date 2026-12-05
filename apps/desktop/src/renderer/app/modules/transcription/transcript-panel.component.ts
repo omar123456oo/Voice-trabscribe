@@ -21,6 +21,15 @@ export class TranscriptPanelComponent {
   readonly recordingId = input.required<string>();
   /** Player's current playback position in milliseconds, for highlighting the active segment. */
   readonly currentTimeMs = input<number>(0);
+  /**
+   * Changes whenever a transcribe job for this recording finishes (e.g. `ProjectDetailComponent`'s
+   * `finishedKey`), so the panel reloads after a re-transcription instead of showing a stale or
+   * about-to-be-replaced list (I6). The recording id alone does not change on a replace.
+   */
+  readonly refreshKey = input<string>('');
+  /** True while a transcribe job for this recording is queued or running: segments are read-only,
+   * so an in-flight edit can never be lost to (or collide with) the job that is about to replace them. */
+  readonly readOnly = input<boolean>(false);
   readonly seekTo = output<number>();
 
   protected readonly segments = signal<TranscriptSegmentDto[] | null>(null);
@@ -35,6 +44,7 @@ export class TranscriptPanelComponent {
   constructor() {
     effect(() => {
       const id = this.recordingId();
+      this.refreshKey();
       untracked(() => void this.load(id));
     });
   }
@@ -62,7 +72,7 @@ export class TranscriptPanelComponent {
   }
 
   protected async commit(s: TranscriptSegmentDto, value: string): Promise<void> {
-    if (value === this.text(s)) return;
+    if (this.readOnly() || value === this.text(s)) return;
     try {
       const updated = await this.ipc.invoke('transcripts:update-segment', { id: s.id, editedText: value });
       this.replace(updated);
@@ -72,6 +82,7 @@ export class TranscriptPanelComponent {
   }
 
   protected async revert(s: TranscriptSegmentDto): Promise<void> {
+    if (this.readOnly()) return;
     try {
       const updated = await this.ipc.invoke('transcripts:reset-segment', { id: s.id });
       this.replace(updated);

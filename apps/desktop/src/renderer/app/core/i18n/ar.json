@@ -226,6 +226,7 @@
   "transcription.replace.message": "يحتوي هذا التسجيل على نسخة نصية بها {count} جزء/أجزاء عُدِّلت يدويًا. إعادة النسخ النصي تستبدلها وتفقد تلك التعديلات.",
   "transcription.replace.confirm": "استبدال والنسخ",
   "errors.ALREADY_TRANSCRIBED": "هذا التسجيل لديه نسخة نصية بالفعل.",
+  "errors.NO_SPEECH": "لم يُكتشَف أي كلام في هذا التسجيل.",
   "transcript.loading": "جارٍ تحميل النسخة النصية…",
   "transcript.empty": "لا توجد أجزاء منسوخة بعد.",
   "transcript.edited": "معدَّل",

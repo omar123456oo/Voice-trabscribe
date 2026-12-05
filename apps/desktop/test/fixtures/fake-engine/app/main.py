@@ -47,10 +47,11 @@ if mode != "silent":
 
 
 class AppError(Exception):
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, data: dict | None = None):
         super().__init__(message)
         self.code = code
         self.message = message
+        self.data = data
 
 
 def now_iso() -> str:
@@ -175,6 +176,14 @@ def fake_transcription_start(p):
     rec = RECORDINGS.get(p["recordingId"])
     if rec is None:
         raise AppError("NOT_FOUND", "recording not found")
+    existing = [s for s in SEGMENTS.values() if s["recordingId"] == rec["id"]]
+    # Mirror the real engine (app/api/methods.py's transcription_start, C1 fix): refuse to
+    # re-transcribe a recording that already has segments unless the caller explicitly sends
+    # `replace: true`, and report how many were hand-edited so the renderer's replace-confirmation
+    # dialog has something to show.
+    if existing and not p.get("replace"):
+        edited = sum(1 for s in existing if s["isUserModified"])
+        raise AppError("ALREADY_TRANSCRIBED", "This recording already has transcript segments", {"editedSegments": edited})
     rec["status"] = "processed"
     for seg_id in [sid for sid, s in SEGMENTS.items() if s["recordingId"] == rec["id"]]:
         del SEGMENTS[seg_id]
@@ -245,7 +254,10 @@ for line in sys.stdin:
         try:
             result = FAKE_HANDLERS[method](msg.get("params") or {})
         except AppError as e:
-            send({"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32000, "message": e.message, "data": {"code": e.code}}})
+            err_data = {"code": e.code}
+            if e.data:
+                err_data["data"] = e.data
+            send({"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32000, "message": e.message, "data": err_data}})
             continue
         send({"jsonrpc": "2.0", "id": msg["id"], "result": result})
         continue

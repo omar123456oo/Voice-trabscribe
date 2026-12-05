@@ -100,6 +100,37 @@ describe('TranscriptPanelComponent', () => {
     expect(invoke).toHaveBeenCalledWith('transcripts:reset-segment', { id: 's2' });
   });
 
+  it('reloads when refreshKey changes even though recordingId stays the same (I6)', async () => {
+    const { fixture, el, invoke, settle } = await render();
+    expect(invoke.mock.calls.filter((c) => c[0] === 'transcripts:list')).toHaveLength(1);
+
+    fixture.componentRef.setInput('refreshKey', 'job-1');
+    await settle();
+    expect(invoke.mock.calls.filter((c) => c[0] === 'transcripts:list')).toHaveLength(2);
+
+    // same refreshKey again: no extra reload (effect should not fire redundantly)
+    fixture.componentRef.setInput('refreshKey', 'job-1');
+    await settle();
+    expect(invoke.mock.calls.filter((c) => c[0] === 'transcripts:list')).toHaveLength(2);
+    void el;
+  });
+
+  it('is read-only while a transcribe job for the recording is running: no edit/revert RPCs, textarea readOnly', async () => {
+    const { el, invoke, settle, fixture } = await render();
+    fixture.componentRef.setInput('readOnly', true);
+    await settle();
+
+    const textarea = el.querySelector('[data-testid="segment-text"][data-segment="s1"]') as HTMLTextAreaElement;
+    expect(textarea.readOnly).toBe(true);
+    expect(el.querySelector('[data-testid="segment-revert"][data-segment="s2"]')).toBeNull();
+
+    textarea.value = 'should not commit';
+    textarea.dispatchEvent(new Event('input'));
+    textarea.dispatchEvent(new Event('blur'));
+    await settle();
+    expect(invoke.mock.calls.some((c) => c[0] === 'transcripts:update-segment')).toBe(false);
+  });
+
   it('marks the segment containing the current time as active', async () => {
     const { el, fixture, settle } = await render(undefined, 1500);
     await settle();

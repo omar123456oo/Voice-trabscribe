@@ -6,13 +6,14 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
-from sqlalchemy import Engine
+from sqlalchemy import Engine, select
 
 from app.api.rpc import RpcServer
 from app.audio import storage
 from app.audio.probe import probe
 from app.core.errors import EngineError, InvalidParams
 from app.database.engine import session_scope
+from app.database.models import TranscriptSegment
 from app.database.repositories import settings as settings_repo
 from app.database.repositories.dashboard import dashboard_stats
 from app.database.repositories.model_registry import ModelRegistryRepo, model_to_dto
@@ -188,6 +189,21 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
             recording = RecordingsRepo(s).get(recording_id)  # raises NOT_FOUND
             ModelRegistryRepo(s).get(model_id)  # raises NOT_FOUND
             project_id = recording.project_id
+            # Refuse here, at the RPC the renderer actually awaits, not only in the background job
+            # (handlers.py keeps its own check too, as a race guard): the UI's replace-confirmation
+            # flow needs `transcription.start` itself to throw ALREADY_TRANSCRIBED with the edited
+            # count, or re-transcribing can never be confirmed from the UI (C1).
+            if not replace:
+                existing = list(
+                    s.scalars(select(TranscriptSegment).where(TranscriptSegment.recording_id == recording_id))
+                )
+                if existing:
+                    edited = sum(1 for seg in existing if seg.is_user_modified)
+                    raise EngineError(
+                        "ALREADY_TRANSCRIBED",
+                        "This recording already has transcript segments",
+                        data={"editedSegments": edited},
+                    )
         return ctx.jobs.submit(
             "transcribe",
             project_id,

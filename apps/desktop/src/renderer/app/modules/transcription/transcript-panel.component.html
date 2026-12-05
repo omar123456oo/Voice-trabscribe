@@ -12,14 +12,16 @@
           <span class="segment__time" dir="ltr">{{ time(s.startMs) }}</span>
           @if (s.isUserModified) {
             <span class="segment__edited">{{ i18n.t('transcript.edited') }}</span>
-            <button type="button" class="btn btn--quiet btn--sm" data-testid="segment-revert" [attr.data-segment]="s.id"
-              (click)="revert(s); $event.stopPropagation()">
-              {{ i18n.t('transcript.revert') }}
-            </button>
+            @if (!readOnly()) {
+              <button type="button" class="btn btn--quiet btn--sm" data-testid="segment-revert" [attr.data-segment]="s.id"
+                (click)="revert(s); $event.stopPropagation()">
+                {{ i18n.t('transcript.revert') }}
+              </button>
+            }
           }
         </div>
         <textarea class="segment__text" dir="auto" rows="2" data-testid="segment-text" [attr.data-segment]="s.id"
-          [value]="text(s)" (click)="$event.stopPropagation()" (blur)="commit(s, $any($event.target).value)"></textarea>
+          [readOnly]="readOnly()" [value]="text(s)" (click)="$event.stopPropagation()" (blur)="commit(s, $any($event.target).value)"></textarea>
       </li>
     }
   </ol>

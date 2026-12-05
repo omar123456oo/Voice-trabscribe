@@ -13,7 +13,7 @@ from app.database.repositories.model_registry import ModelRegistryRepo
 from app.database.repositories.projects import ProjectsRepo
 
 
-def _seed(tmp_path):
+def _seed(tmp_path, with_segment: bool = True):
     eng = init_database(tmp_path / "data")
     with session_scope(eng) as s:
         pid = ProjectsRepo(s).create("p", None).id
@@ -43,16 +43,18 @@ def _seed(tmp_path):
         s.add(rec)
         s.flush()
         recording_id = rec.id
-        seg = TranscriptSegment(
-            recording_id=recording_id,
-            seq=0,
-            start_ms=0,
-            end_ms=500,
-            original_text="hello",
-        )
-        s.add(seg)
-        s.flush()
-        seg_id = seg.id
+        seg_id = None
+        if with_segment:
+            seg = TranscriptSegment(
+                recording_id=recording_id,
+                seq=0,
+                start_ms=0,
+                end_ms=500,
+                original_text="hello",
+            )
+            s.add(seg)
+            s.flush()
+            seg_id = seg.id
     eng.dispose()
     return model_id, recording_id, seg_id
 
@@ -81,7 +83,7 @@ def test_transcripts_list_returns_segments_for_recording(engine, tmp_path):
 
 
 def test_transcription_start_submits_a_job(engine, tmp_path):
-    model_id, recording_id, _seg_id = _seed(tmp_path)
+    model_id, recording_id, _seg_id = _seed(tmp_path, with_segment=False)
     result = engine.call(
         "transcription.start", {"recordingId": recording_id, "modelId": model_id, "language": "ar"}
     )["result"]
@@ -90,16 +92,44 @@ def test_transcription_start_submits_a_job(engine, tmp_path):
 
 
 def test_transcription_start_rejects_unknown_recording(engine, tmp_path):
-    model_id, _recording_id, _seg_id = _seed(tmp_path)
+    model_id, _recording_id, _seg_id = _seed(tmp_path, with_segment=False)
     bad = str(uuid.uuid4())
     err = engine.call("transcription.start", {"recordingId": bad, "modelId": model_id, "language": "ar"})["error"]
     assert err["data"]["code"] == "NOT_FOUND"
 
 
 def test_transcription_start_rejects_unknown_model(engine, tmp_path):
-    _model_id, recording_id, _seg_id = _seed(tmp_path)
+    _model_id, recording_id, _seg_id = _seed(tmp_path, with_segment=False)
     bad = str(uuid.uuid4())
     err = engine.call(
         "transcription.start", {"recordingId": recording_id, "modelId": bad, "language": "ar"}
     )["error"]
     assert err["data"]["code"] == "NOT_FOUND"
+
+
+def test_transcription_start_rejects_already_transcribed_without_replace(engine, tmp_path):
+    """C1 regression: transcription.start itself (not just the background job) must refuse to
+    re-transcribe a recording that already has segments, unless `replace: true` is sent, and must
+    report how many of the existing segments were hand-edited -- the renderer's replace-confirmation
+    dialog depends on this exact RPC error, nested as error.data.data.editedSegments on the wire."""
+    model_id, recording_id, seg_id = _seed(tmp_path)
+    engine.call("transcripts.updateSegment", {"id": seg_id, "editedText": "edited by hand"})
+
+    resp = engine.call("transcription.start", {"recordingId": recording_id, "modelId": model_id, "language": "ar"})
+    assert "result" not in resp
+    assert resp["error"]["data"]["code"] == "ALREADY_TRANSCRIBED"
+    assert resp["error"]["data"]["data"]["editedSegments"] == 1
+
+    # jobs.list must show no queued/running transcribe job: the refusal happened before submit.
+    jobs = engine.call("jobs.list", {})["result"]
+    assert not any(j["jobType"] == "transcribe" for j in jobs)
+
+
+def test_transcription_start_accepts_replace_true_over_existing_segments(engine, tmp_path):
+    model_id, recording_id, _seg_id = _seed(tmp_path)
+    result = engine.call(
+        "transcription.start",
+        {"recordingId": recording_id, "modelId": model_id, "language": "ar", "replace": True},
+    )["result"]
+    assert result["jobType"] == "transcribe"
+    assert result["status"] == "queued"

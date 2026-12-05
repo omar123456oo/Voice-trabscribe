@@ -23,8 +23,15 @@ export interface IpcMainLike {
 export interface EngineLike {
   status(): EngineStatusDto;
   restart(): Promise<void>;
-  client(): { call<T = unknown>(method: string, params?: unknown): Promise<T> };
+  client(): { call<T = unknown>(method: string, params?: unknown, opts?: { timeoutMs?: number }): Promise<T> };
 }
+
+// models.install hashes and copies a whole model package (up to several GB for large-v3) inside a
+// single RPC call. The default 30s call timeout is tuned for ordinary metadata calls and can be
+// exceeded by that copy on slow disks; give this one call specifically a lot more room rather than
+// raising the default for every other call too (I5 partial fix -- this stays a synchronous call,
+// not a background job: see the ledger's fix-wave ruling for why that's deliberately out of scope).
+const MODEL_INSTALL_TIMEOUT_MS = 10 * 60 * 1000;
 
 type Logger = (level: 'warn' | 'error', message: string) => void;
 
@@ -89,12 +96,13 @@ async function callEngine(
   params: unknown,
   schema: z.ZodType,
   log: Logger,
+  callOpts?: { timeoutMs?: number },
 ): Promise<IpcResult<unknown>> {
   if (engine.status().state !== 'ready') {
     return fail('ENGINE_UNAVAILABLE', 'The AI engine is not running');
   }
   try {
-    const raw = await engine.client().call(method, params);
+    const raw = await engine.client().call(method, params, callOpts);
     const res = schema.safeParse(raw);
     if (!res.success) {
       log('error', `engine returned invalid data for ${channel}: ${res.error.message}`);
@@ -166,7 +174,15 @@ async function installModel(
   if (path === null) {
     return fail('SELECTION_EXPIRED', 'The selected folder is no longer available. Select it again.');
   }
-  return callEngine(engine, 'models:install', 'models.install', { path }, ipcContract['models:install'].response, log);
+  return callEngine(
+    engine,
+    'models:install',
+    'models.install',
+    { path },
+    ipcContract['models:install'].response,
+    log,
+    { timeoutMs: MODEL_INSTALL_TIMEOUT_MS },
+  );
 }
 
 async function handle(

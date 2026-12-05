@@ -10,6 +10,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.audio import storage
 from app.core.errors import EngineError
 from app.database.models import ModelRegistryEntry
 
@@ -67,16 +68,23 @@ class ModelRegistryRepo:
             raise EngineError("NOT_FOUND", "Model not found")
         return m
 
+    def find_by_path(self, path: str) -> ModelRegistryEntry | None:
+        return self.s.scalar(select(ModelRegistryEntry).where(ModelRegistryEntry.path == path))
+
     def delete(self, model_id: str, data_dir: Path) -> None:
         """Delete the row, then its installed directory and (if left empty) its kind folder.
 
-        `path` is stored relative to `data_dir` (same convention as
-        `recordings.original_path`), so the absolute directory is resolved here.
+        `path` is stored relative to `data_dir` (same convention as `recordings.original_path`),
+        so the absolute directory is resolved here -- through `resolve_inside_models`, the same
+        containment check `install.py` uses, so a row with a tampered/invalid `path` can never
+        cause an `rmtree` outside `<data_dir>/models`.
         """
         m = self.get(model_id)
-        model_dir = Path(data_dir) / m.path
+        model_dir = storage.resolve_inside_models(data_dir, m.path)
         self.s.delete(m)
         self.s.flush()
+        if model_dir is None:
+            return
         if model_dir.exists():
             shutil.rmtree(model_dir, ignore_errors=True)
             kind_dir = model_dir.parent

@@ -124,6 +124,111 @@ def test_install_rejects_reinstall_of_same_name_version(db, tmp_path):
         assert len(ModelRegistryRepo(s).list()) == 1
 
 
+def test_install_accepts_fetch_models_script_shaped_manifest(db, tmp_path):
+    """C2 regression: scripts/fetch-models.mjs writes files[].name (not .path) and no top-level
+    sha256/sizeBytes at all. This is the exact shape it writes (field values trimmed down to tiny
+    fake content -- same keys/shape as a real `node scripts/fetch-models.mjs --model small` run,
+    confirmed against vendor/models/asr/whisper-small/manifest.json on this machine)."""
+    src = tmp_path / "fetched-pkg"
+    src.mkdir()
+    file_bytes = {
+        "config.json": b'{"fake": "config"}',
+        "model.bin": b"\x00\x01fake-model-bytes\x02\x03",
+        "tokenizer.json": b'{"fake": "tokenizer"}',
+        "vocabulary.txt": b"fake\nvocab\n",
+    }
+    manifest_files = []
+    for name, data in file_bytes.items():
+        (src / name).write_bytes(data)
+        manifest_files.append({"name": name, "sha256": hashlib.sha256(data).hexdigest(), "sizeBytes": len(data)})
+    manifest = {
+        "id": "asr-small",
+        "kind": "asr",
+        "name": "whisper-small",
+        "version": "536b066274",
+        "licence": "MIT",
+        "files": manifest_files,
+        # deliberately no top-level "sha256"/"sizeBytes" -- fetch-models.mjs never writes them
+    }
+    (src / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+    entry = install_from_directory(db, tmp_path / "data", src)
+
+    assert entry["status"] == "verified"
+    assert entry["name"] == "whisper-small"
+    assert entry["version"] == "536b066274"
+    assert entry["sizeBytes"] == sum(len(d) for d in file_bytes.values())
+    installed_dir = tmp_path / "data" / "models" / "asr" / "whisper-small-536b066274"
+    for name, data in file_bytes.items():
+        assert (installed_dir / name).read_bytes() == data
+    with session_scope(db) as s:
+        [row] = ModelRegistryRepo(s).list()
+        assert row.id == entry["id"]
+        assert len(row.sha256) == 64  # derived from the sorted name:sha256 list, not provided
+
+
+@pytest.mark.parametrize("field", ["kind", "name", "version"])
+def test_install_rejects_path_traversal_in_manifest_fields(db, tmp_path, field):
+    """C3 regression: a manifest field used to build the install path must never let a package
+    write (and, on remove, rmtree) outside <data_dir>/models."""
+    src = _make_fake_package(tmp_path / "pkg_traversal", files={"a.bin": b"x"})
+    manifest = json.loads((src / "manifest.json").read_text(encoding="utf-8"))
+    manifest[field] = "1/../../../../escaped" if field != "kind" else "../escaped"
+    (src / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(EngineError) as e:
+        install_from_directory(db, tmp_path / "data", src)
+    assert e.value.code == "MODEL_PACKAGE_INVALID"
+    assert not (tmp_path.parent / "escaped").exists()
+    assert not (tmp_path / "escaped").exists()
+
+
+def test_install_rejects_unsupported_kind(db, tmp_path):
+    src = _make_fake_package(tmp_path / "pkg_kind", files={"a.bin": b"x"}, kind="vad")
+    with pytest.raises(EngineError) as e:
+        install_from_directory(db, tmp_path / "data", src)
+    assert e.value.code == "MODEL_PACKAGE_INVALID"
+
+
+def test_install_rejects_english_only_model_name(db, tmp_path):
+    src = _make_fake_package(tmp_path / "pkg_en", files={"a.bin": b"x"}, name="whisper-small.en")
+    with pytest.raises(EngineError) as e:
+        install_from_directory(db, tmp_path / "data", src)
+    assert e.value.code == "MODEL_PACKAGE_INVALID"
+
+
+def test_install_rejects_negative_file_size(db, tmp_path):
+    src = _make_fake_package(tmp_path / "pkg_negsize", files={"a.bin": b"x"})
+    manifest = json.loads((src / "manifest.json").read_text(encoding="utf-8"))
+    manifest["files"][0]["sizeBytes"] = -1
+    (src / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(EngineError) as e:
+        install_from_directory(db, tmp_path / "data", src)
+    assert e.value.code == "MODEL_PACKAGE_INVALID"
+
+
+def test_install_replaces_orphan_directory_with_no_db_row(db, tmp_path):
+    """I5: a leftover directory with no matching DB row (from a previous interrupted install) must
+    not permanently block reinstall with MODEL_ALREADY_INSTALLED."""
+    data_dir = tmp_path / "data"
+    orphan = data_dir / "models" / "asr" / "fake-model-1.0.0"
+    orphan.mkdir(parents=True)
+    (orphan / "leftover.bin").write_bytes(b"stale partial copy")
+
+    src = _make_fake_package(tmp_path / "pkg_orphan", files={"a.bin": b"hello"})
+    entry = install_from_directory(db, data_dir, src)
+    assert entry["status"] == "verified"
+    assert not (orphan / "leftover.bin").exists()
+    assert (orphan / "a.bin").read_bytes() == b"hello"
+
+
+def test_install_copy_is_atomic_no_temp_dir_left_on_success(db, tmp_path):
+    src = _make_fake_package(tmp_path / "pkg_atomic", files={"a.bin": b"hello"})
+    install_from_directory(db, tmp_path / "data", src)
+    kind_dir = tmp_path / "data" / "models" / "asr"
+    assert [p.name for p in kind_dir.iterdir()] == ["fake-model-1.0.0"]
+
+
 def test_get_raises_not_found(db):
     with session_scope(db) as s:
         with pytest.raises(EngineError) as e:
