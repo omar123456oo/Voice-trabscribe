@@ -86,11 +86,17 @@
 | AI engine (pytest) | `npm run test:engine` | 151 passed |
 | Electron main (vitest) | `npm run test:main -w apps/desktop` | 62 passed |
 | Renderer (Angular + vitest) | `npm run test:renderer -w apps/desktop` | 51 passed |
-| End-to-end, online | `npm run e2e` | 19 passed, 1 pre-existing failure* |
-| End-to-end, **offline** (network namespace with loopback only) | `node scripts/e2e-offline.mjs` | 19 passed, 1 pre-existing failure* |
+| End-to-end, online | `npm run e2e` | 20 passed |
+| End-to-end, **offline** (network namespace with loopback only) | `node scripts/e2e-offline.mjs` | 20 passed |
 | Lint / type-check | `uv run ruff check .`, `npm run typecheck -w apps/desktop`, `ng build` (strict templates) | clean |
 
-\* `e2e/launch.spec.ts` › "planned screens show an honest empty state" asserts that the `transcription` route still renders a `planned-state` placeholder saying "Phase 3". `apps/desktop/src/renderer/app/app.routes.ts` has routed `transcription` to the real `ModelManagerComponent` since Task 7 (commit `cfd140d`, before this task started); the test was never updated to match, so it has been failing since that commit, independently of this task's changes. It needs updating or removing in a follow-up — out of scope for this task's file list.
+`e2e/launch.spec.ts` › "planned screens show an honest empty state" used to assert that the
+`transcription` route still renders a `planned-state` placeholder saying "Phase 3". `app.routes.ts`
+has routed `transcription` to the real `ModelManagerComponent` since Task 7 (commit `cfd140d`); the
+test was fixed to match: it now asserts the Model Manager's own honest empty state
+(`models-empty`, shown when no models are installed) for `transcription`, and keeps the original
+`planned-state` assertion for `speakers` (still `PlannedScreenComponent`, Phase 4), so the test still
+covers both a feature that is now real and a screen that is still genuinely planned.
 
 End-to-end coverage added in Phase 3: create a project, import an audio fixture against the fake AI-engine fixture, select the recording, open the transcribe dialog with one fake installed model, submit, wait for the job to complete, confirm the transcript panel shows the two canned segments, edit one segment's text, and confirm the edit (and the unchanged `originalText`) survives a renderer reload.
 
@@ -99,5 +105,4 @@ End-to-end coverage added in Phase 2: import of WAV / MP3 / M4A / FLAC with exac
 ## Next development actions
 
 1. Owner review of Phase 3 (`npm run dev`: install a small model, import or record audio, transcribe it, edit a segment).
-2. Fix or remove the stale `launch.spec.ts` "planned screens" assertion (see the test-results note above).
-3. `phase-1-foundation` and `phase-2-audio` are merged into `main`; `phase-3-transcription` is not yet merged. Still open: a Windows machine for Windows verification; the real Pilot / GCI rules (a test-demo placeholder will stand in for Phase 4 until then); Task 11's WER/CER evaluation on real owner-supplied audio.
+2. `phase-1-foundation` and `phase-2-audio` are merged into `main`; `phase-3-transcription` is not yet merged. Still open: a Windows machine for Windows verification; the real Pilot / GCI rules (a test-demo placeholder will stand in for Phase 4 until then); Task 11's WER/CER evaluation on real owner-supplied audio.
