@@ -225,5 +225,9 @@
   "transcription.replace.title": "Replace existing transcript?",
   "transcription.replace.message": "This recording already has a transcript, with {count} segment(s) edited by hand. Transcribing again replaces it and loses those edits.",
   "transcription.replace.confirm": "Replace and transcribe",
-  "errors.ALREADY_TRANSCRIBED": "This recording already has a transcript."
+  "errors.ALREADY_TRANSCRIBED": "This recording already has a transcript.",
+  "transcript.loading": "Loading transcript…",
+  "transcript.empty": "No transcript segments yet.",
+  "transcript.edited": "Edited",
+  "transcript.revert": "Revert to original"
 }

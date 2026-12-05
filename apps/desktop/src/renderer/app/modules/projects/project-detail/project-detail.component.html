@@ -75,6 +75,10 @@
         <button type="button" class="btn btn--primary" [disabled]="!playable(s) || transcribing(s)" (click)="transcribe()" data-testid="transcribe">
           <span class="material-symbols-outlined" aria-hidden="true">graphic_eq</span>{{ i18n.t('transcription.transcribe') }}
         </button>
+        @if (s.status === 'processed') {
+          <ovi-transcript-panel [recordingId]="s.id" [currentTimeMs]="player()?.currentTimeMs() ?? 0"
+            (seekTo)="player()?.seekTo($event / 1000)" data-testid="transcript" />
+        }
       </div>
     }
     @if (recordings()?.length === 0 && !activeImports().length) {

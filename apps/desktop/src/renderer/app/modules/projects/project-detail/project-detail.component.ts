@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -16,6 +16,7 @@ import { StateMessageComponent } from '../../../shared/state-message.component';
 import { AudioPlayerComponent } from '../../audio/audio-player/audio-player.component';
 import { JobListComponent } from '../../jobs/job-list.component';
 import { TranscribeDialogComponent, type TranscribeData, type TranscribeResult } from '../../transcription/transcribe-dialog.component';
+import { TranscriptPanelComponent } from '../../transcription/transcript-panel.component';
 import { ProjectActions } from '../project-actions';
 
 type Tab = 'recordings' | 'history';
@@ -23,7 +24,7 @@ type Tab = 'recordings' | 'history';
 @Component({
   selector: 'ovi-project-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, StateMessageComponent, AudioPlayerComponent, JobListComponent],
+  imports: [RouterLink, StateMessageComponent, AudioPlayerComponent, JobListComponent, TranscriptPanelComponent],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
 })
@@ -48,6 +49,7 @@ export class ProjectDetailComponent {
   protected readonly history = computed(() => this.jobsSvc.jobs().filter((j) => j.projectId === this.id()));
   protected readonly activeImports = computed(() => this.history().filter((j) => j.status === 'queued' || j.status === 'running'));
   protected readonly selected = computed(() => this.recordings()?.find((r) => r.id === this.selectedId()) ?? null);
+  protected readonly player = viewChild(AudioPlayerComponent);
   /** Changes whenever a job of this project finishes, to refresh the recordings. */
   private readonly finishedKey = computed(() =>
     this.history()

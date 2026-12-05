@@ -37,6 +37,8 @@ export class AudioPlayerComponent {
   protected readonly progress = computed(() => (this.totalS() > 0 ? Math.min(1, this.currentS() / this.totalS()) : 0));
   protected readonly current = computed(() => formatTime(this.currentS() * 1000));
   protected readonly total = computed(() => formatTime(this.totalS() * 1000));
+  /** Current playback position in milliseconds, for syncing with the transcript. */
+  readonly currentTimeMs = computed(() => this.currentS() * 1000);
 
   constructor() {
     effect(() => {

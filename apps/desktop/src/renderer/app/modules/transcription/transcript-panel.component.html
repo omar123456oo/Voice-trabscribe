@@ -1,0 +1,26 @@
+@if (error()) {
+  <p class="err" role="note">{{ error() }}</p>
+} @else if (segments() === null) {
+  <p class="muted">{{ i18n.t('transcript.loading') }}</p>
+} @else if (sorted().length === 0) {
+  <p class="muted" data-testid="transcript-empty">{{ i18n.t('transcript.empty') }}</p>
+} @else {
+  <ol class="segments" data-testid="transcript-segments">
+    @for (s of sorted(); track s.id) {
+      <li class="segment" [class.active]="activeId() === s.id" [attr.data-segment]="s.id" (click)="select(s)">
+        <div class="segment__meta">
+          <span class="segment__time" dir="ltr">{{ time(s.startMs) }}</span>
+          @if (s.isUserModified) {
+            <span class="segment__edited">{{ i18n.t('transcript.edited') }}</span>
+            <button type="button" class="btn btn--quiet btn--sm" data-testid="segment-revert" [attr.data-segment]="s.id"
+              (click)="revert(s); $event.stopPropagation()">
+              {{ i18n.t('transcript.revert') }}
+            </button>
+          }
+        </div>
+        <textarea class="segment__text" dir="auto" rows="2" data-testid="segment-text" [attr.data-segment]="s.id"
+          [value]="text(s)" (click)="$event.stopPropagation()" (blur)="commit(s, $any($event.target).value)"></textarea>
+      </li>
+    }
+  </ol>
+}
