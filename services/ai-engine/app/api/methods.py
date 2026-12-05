@@ -18,6 +18,7 @@ from app.database.repositories.dashboard import dashboard_stats
 from app.database.repositories.model_registry import ModelRegistryRepo, model_to_dto
 from app.database.repositories.projects import ProjectsRepo, project_to_dto
 from app.database.repositories.recordings import RecordingsRepo, recording_to_dto
+from app.database.repositories.transcripts import TranscriptsRepo, segment_to_dto
 from app.model_registry import catalog
 from app.model_registry.install import install_from_directory
 from app.processing.jobs import JobManager
@@ -177,6 +178,46 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
             ProjectsRepo(s).get(pid)
         return [ctx.jobs.submit("import_audio", pid, {"sourcePath": path}) for path in paths]
 
+    def transcription_start(p: dict) -> dict:
+        recording_id = _required_str(p, "recordingId", 36)
+        model_id = _required_str(p, "modelId", 36)
+        language = p.get("language")
+        vocabulary_prompt = p.get("vocabularyPrompt")
+        replace = _optional_bool(p, "replace", False)
+        with session_scope(ctx.db) as s:
+            recording = RecordingsRepo(s).get(recording_id)  # raises NOT_FOUND
+            ModelRegistryRepo(s).get(model_id)  # raises NOT_FOUND
+            project_id = recording.project_id
+        return ctx.jobs.submit(
+            "transcribe",
+            project_id,
+            {
+                "recordingId": recording_id,
+                "modelId": model_id,
+                "language": language,
+                "vocabularyPrompt": vocabulary_prompt,
+                "replace": replace,
+            },
+            recording_id=recording_id,
+        )
+
+    def transcripts_list(p: dict) -> list[dict]:
+        rid = _required_str(p, "recordingId", 36)
+        with session_scope(ctx.db) as s:
+            return [segment_to_dto(seg) for seg in TranscriptsRepo(s).list(rid)]
+
+    def transcripts_update_segment(p: dict) -> dict:
+        seg_id = _required_str(p, "id", 36)
+        edited_text = p.get("editedText")
+        if not isinstance(edited_text, str):
+            raise InvalidParams("editedText must be a string")
+        with session_scope(ctx.db) as s:
+            return segment_to_dto(TranscriptsRepo(s).update_text(seg_id, edited_text))
+
+    def transcripts_reset_segment(p: dict) -> dict:
+        with session_scope(ctx.db) as s:
+            return segment_to_dto(TranscriptsRepo(s).reset(_required_str(p, "id", 36)))
+
     def jobs_list(p: dict) -> list[dict]:
         pid = p.get("projectId")
         status = p.get("status")
@@ -252,3 +293,7 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     server.register("models.install", models_install)
     server.register("models.remove", models_remove)
     server.register("models.recommended", models_recommended)
+    server.register("transcription.start", transcription_start)
+    server.register("transcripts.list", transcripts_list)
+    server.register("transcripts.updateSegment", transcripts_update_segment)
+    server.register("transcripts.resetSegment", transcripts_reset_segment)
