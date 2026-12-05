@@ -1,0 +1,8 @@
+:host { display: block; }
+.panel, ovi-state-message { display: block; margin-top: 16px; }
+.name { font-weight: 600; }
+.sub { color: var(--ovi-muted); }
+.row-actions { text-align: end; white-space: nowrap; }
+.icon-btn--danger:hover:not(:disabled) { color: var(--ovi-error); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.head-actions { display: flex; gap: 8px; }

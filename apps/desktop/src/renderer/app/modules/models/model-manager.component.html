@@ -1,0 +1,66 @@
+<header class="page-head">
+  <div>
+    <h1>{{ i18n.t('models.title') }}</h1>
+    <p class="lead">{{ i18n.t('models.lead') }}</p>
+  </div>
+  <div class="head-actions">
+    <button type="button" class="btn btn--primary" (click)="install()" [disabled]="installing() || engine.status().state !== 'ready'"
+      data-testid="install-model">
+      <span class="material-symbols-outlined" aria-hidden="true">download</span>{{ i18n.t('models.install') }}
+    </button>
+  </div>
+</header>
+
+@if (showRecommendation()) {
+  <ovi-state-message icon="auto_awesome" [text]="i18n.t('models.recommendation', { model: recommended()!.modelKey, reason: recommended()!.reason })"
+    data-testid="recommended-banner" />
+}
+
+@if (error()) {
+  <ovi-state-message icon="error" tone="error" [text]="error()">
+    <button type="button" class="btn btn--quiet" (click)="load()">{{ i18n.t('engine.retry') }}</button>
+  </ovi-state-message>
+}
+
+@let list = models();
+@if (list && list.length === 0) {
+  <ovi-state-message icon="deployed_code" [text]="i18n.t('models.empty')" data-testid="models-empty" />
+} @else if (list) {
+  <section class="panel">
+    <table class="data-table" data-testid="model-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('models.name') }}</th>
+          <th>{{ i18n.t('models.version') }}</th>
+          <th>{{ i18n.t('models.size') }}</th>
+          <th>{{ i18n.t('models.licence') }}</th>
+          <th>{{ i18n.t('jobs.status') }}</th>
+          <th><span class="visually-hidden">{{ i18n.t('jobs.actions') }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (m of list; track m.id) {
+          <tr [attr.data-model]="m.id">
+            <td class="name">{{ m.name }}</td>
+            <td class="num sub">{{ m.version }}</td>
+            <td class="num sub">{{ size(m.sizeBytes) }}</td>
+            <td class="sub">{{ m.licence }}</td>
+            <td>
+              @if (m.status === 'invalid') {
+                <span class="chip chip--error">{{ i18n.t('models.status.invalid') }}</span>
+              } @else {
+                <span class="chip chip--ok">{{ i18n.t('models.status.' + m.status) }}</span>
+              }
+            </td>
+            <td class="row-actions">
+              <button type="button" class="icon-btn icon-btn--danger" (click)="remove(m)"
+                [attr.aria-label]="i18n.t('models.remove.title')" [title]="i18n.t('models.remove.title')" data-testid="remove-model">
+                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+}
