@@ -1,0 +1,8 @@
+:host { display: block; }
+.panel, ovi-state-message { display: block; margin-top: 20px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 18px; flex-wrap: wrap; }
+.row + .row { border-top: 1px solid var(--ovi-line); }
+.row__text { max-width: 62ch; }
+h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+.hint { margin: 4px 0 0; color: var(--ovi-muted); font-size: 0.8125rem; }
+.lock { color: var(--ovi-ok); }
