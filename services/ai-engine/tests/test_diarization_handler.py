@@ -16,7 +16,7 @@ from sqlalchemy import select
 from app.audio import storage
 from app.core.errors import EngineError
 from app.database.engine import init_database, session_scope
-from app.database.models import Recording, Speaker, TranscriptSegment
+from app.database.models import Recording, Speaker, SpeakerRoleAssignment, TranscriptSegment
 from app.database.repositories.model_registry import ModelRegistryRepo
 from app.database.repositories.projects import ProjectsRepo
 from app.database.repositories.speakers import SpeakersRepo
@@ -298,6 +298,7 @@ def test_diarize_handler_rerun_does_not_duplicate_speakers(env):
     handler = make_diarize_handler(TwoSpeakerDiarizer)
     handler(ctx)
     first = _speakers(ctx, recording_id)
+    ctx.params["replace"] = True
     handler(ctx)
     second = _speakers(ctx, recording_id)
     assert len(second) == len(first) == 2
@@ -310,6 +311,7 @@ def test_diarize_handler_rerun_does_not_duplicate_speakers(env):
 def test_diarize_handler_rerun_with_fewer_speakers_leaves_no_stale_rows(env):
     ctx, recording_id = env
     make_diarize_handler(TwoSpeakerDiarizer)(ctx)
+    ctx.params["replace"] = True
     make_diarize_handler(OneSpeakerDiarizer)(ctx)
     speakers = _speakers(ctx, recording_id)
     assert len(speakers) == 1
@@ -321,6 +323,7 @@ def test_diarize_handler_maps_child_process_crash_to_diarization_failed(env):
     make_diarize_handler(OneSpeakerDiarizer)(ctx)
     before = [sp.id for sp in _speakers(ctx, recording_id)]
 
+    ctx.params["replace"] = True
     with pytest.raises(EngineError) as e:
         make_diarize_handler(HardExitDiarizer)(ctx)
     assert e.value.code == "DIARIZATION_FAILED"
@@ -329,12 +332,15 @@ def test_diarize_handler_maps_child_process_crash_to_diarization_failed(env):
     assert [sp.id for sp in _speakers(ctx, recording_id)] == before
 
 
-def test_diarize_handler_maps_child_exception_to_diarization_failed(env):
+def test_diarize_handler_maps_child_exception_to_diarization_failed(env, caplog):
+    """The child's exception repr (paths, exception types) is logged, never put in the user-facing message."""
     ctx, recording_id = env
-    with pytest.raises(EngineError) as e:
+    with caplog.at_level("ERROR", logger="app.diarization.handlers"), pytest.raises(EngineError) as e:
         make_diarize_handler(RaisingDiarizer)(ctx)
     assert e.value.code == "DIARIZATION_FAILED"
-    assert "invalid speaker diarization config" in e.value.message
+    assert e.value.message == "The diarization model crashed; it may be corrupted or incompatible"
+    assert "invalid speaker diarization config" not in e.value.message
+    assert "invalid speaker diarization config" in caplog.text
     assert _speakers(ctx, recording_id) == []
 
 
@@ -342,6 +348,7 @@ def test_diarize_handler_silent_audio_fails_with_no_speech_and_keeps_old_speaker
     ctx, recording_id = env
     make_diarize_handler(TwoSpeakerDiarizer)(ctx)
     before = [sp.id for sp in _speakers(ctx, recording_id)]
+    ctx.params["replace"] = True
     with pytest.raises(EngineError) as e:
         make_diarize_handler(SilentDiarizer)(ctx)
     assert e.value.code == "NO_SPEECH"
@@ -424,6 +431,95 @@ def test_diarize_handler_unknown_recording_is_not_found(env):
     assert e.value.code == "NOT_FOUND"
 
 
+def _add_user_work(ctx, recording_id):
+    """Rename speaker "0", confirm a role on it, and hand-reassign segment 1 to it."""
+    with session_scope(ctx.db) as s:
+        repo = SpeakersRepo(s)
+        sp0 = next(sp for sp in repo.list(recording_id) if sp.label == "0")
+        repo.rename(sp0.id, "Tower")
+        s.add(SpeakerRoleAssignment(speaker_id=sp0.id, role="pilot", source="user", is_confirmed=True))
+        q = select(TranscriptSegment).where(TranscriptSegment.recording_id == recording_id, TranscriptSegment.seq == 1)
+        repo.reassign_segment(s.scalars(q).one().id, sp0.id)
+        return sp0.id
+
+
+def _role_rows(ctx):
+    with session_scope(ctx.db) as s:
+        return [(r.speaker_id, r.role, r.is_confirmed) for r in s.scalars(select(SpeakerRoleAssignment))]
+
+
+def test_diarize_handler_refuses_already_diarized_without_replace_and_keeps_user_work(env):
+    ctx, recording_id = env
+    make_diarize_handler(TwoSpeakerDiarizer)(ctx)
+    sp0 = _add_user_work(ctx, recording_id)
+    before = sorted(sp.id for sp in _speakers(ctx, recording_id))
+
+    with pytest.raises(EngineError) as e:
+        make_diarize_handler(OneSpeakerDiarizer)(ctx)
+    assert e.value.code == "ALREADY_DIARIZED"
+    assert e.value.data == {
+        "speakerCount": 2,
+        "confirmedRoles": 1,
+        "renamedSpeakers": 1,
+        "mergedSpeakers": 0,
+        "reassignedSegments": 1,
+    }
+    assert sorted(sp.id for sp in _speakers(ctx, recording_id)) == before
+    assert _role_rows(ctx) == [(sp0, "pilot", True)]
+
+
+def test_diarize_handler_with_replace_discards_user_work(env):
+    ctx, recording_id = env
+    make_diarize_handler(TwoSpeakerDiarizer)(ctx)
+    _add_user_work(ctx, recording_id)
+    ctx.params["replace"] = True
+    assert make_diarize_handler(OneSpeakerDiarizer)(ctx)["speakerCount"] == 1
+    speakers = _speakers(ctx, recording_id)
+    assert [sp.display_name for sp in speakers] == [None]
+    assert _role_rows(ctx) == []
+    assert all(s.speaker_confidence is not None for s in _segments(ctx, recording_id))
+
+
+def test_diarize_handler_race_guard_refuses_speakers_created_while_child_ran(env, monkeypatch):
+    """No speakers when the job starts, but some appear while the child runs: never delete them."""
+    ctx, recording_id = env
+    real = diarization_handlers._run_diarizer_isolated
+
+    def run_then_concurrent_diarize(*a, **k):
+        turns = real(*a, **k)
+        with session_scope(ctx.db) as s:
+            SpeakersRepo(s).create_from_turns(recording_id, {"7"})
+        return turns
+
+    monkeypatch.setattr(diarization_handlers, "_run_diarizer_isolated", run_then_concurrent_diarize)
+    with pytest.raises(EngineError) as e:
+        make_diarize_handler(TwoSpeakerDiarizer)(ctx)
+    assert e.value.code == "ALREADY_DIARIZED"
+    assert [sp.label for sp in _speakers(ctx, recording_id)] == ["7"]
+
+
+def test_diarize_handler_race_guard_refuses_edits_made_while_child_ran_even_with_replace(env, monkeypatch):
+    """`replace: true` confirms discarding the work the user saw, not a rename made mid-run."""
+    ctx, recording_id = env
+    make_diarize_handler(TwoSpeakerDiarizer)(ctx)
+    before = sorted(sp.id for sp in _speakers(ctx, recording_id))
+    real = diarization_handlers._run_diarizer_isolated
+
+    def run_then_user_renames(*a, **k):
+        turns = real(*a, **k)
+        with session_scope(ctx.db) as s:
+            SpeakersRepo(s).rename(before[0], "Renamed mid-run")
+        return turns
+
+    monkeypatch.setattr(diarization_handlers, "_run_diarizer_isolated", run_then_user_renames)
+    ctx.params["replace"] = True
+    with pytest.raises(EngineError) as e:
+        make_diarize_handler(OneSpeakerDiarizer)(ctx)
+    assert e.value.code == "ALREADY_DIARIZED"
+    assert e.value.data["renamedSpeakers"] == 1
+    assert sorted(sp.id for sp in _speakers(ctx, recording_id)) == before
+
+
 def test_cleanup_diarize_is_a_no_op(env):
     ctx, recording_id = env
     make_diarize_handler(OneSpeakerDiarizer)(ctx)
@@ -483,6 +579,7 @@ def test_speaker_rows_survive_only_in_one_transaction(env, monkeypatch):
         raise RuntimeError("simulated failure mid-write")
 
     monkeypatch.setattr(diarization_handlers, "assign_segments", boom)
+    ctx.params["replace"] = True
     with pytest.raises(RuntimeError):
         make_diarize_handler(OneSpeakerDiarizer)(ctx)
     assert sorted(sp.id for sp in _speakers(ctx, recording_id)) == before

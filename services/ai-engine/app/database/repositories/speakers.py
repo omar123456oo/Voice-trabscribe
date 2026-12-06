@@ -9,11 +9,11 @@ speaker starts with no role assignment at all.
 
 from collections.abc import Iterable, Sequence
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import EngineError
-from app.database.models import Speaker, TranscriptSegment, utc_now
+from app.database.models import Speaker, SpeakerRoleAssignment, TranscriptSegment, utc_now
 
 
 def speaker_to_dto(sp: Speaker) -> dict:
@@ -55,6 +55,40 @@ class SpeakersRepo:
     def list(self, recording_id: str) -> list[Speaker]:
         rows = self.s.scalars(select(Speaker).where(Speaker.recording_id == recording_id))
         return sorted(rows, key=lambda sp: _label_order(sp.label))
+
+    def user_work_summary(self, recording_id: str) -> dict | None:
+        """What a re-diarization of `recording_id` would destroy, or None if it has no speakers yet.
+
+        Counts confirmed role assignments, renamed speakers (non-null `display_name`), merged
+        speakers (non-null `is_merged_into`) and manually reassigned segments (a `speaker_id` with no
+        `speaker_confidence`: `assign_segments` always sets a confidence alongside a speaker, while
+        `reassign_segment` and `split` clear it). Used as the `data` of `ALREADY_DIARIZED`.
+        """
+        speakers = list(self.s.scalars(select(Speaker).where(Speaker.recording_id == recording_id)))
+        if not speakers:
+            return None
+        confirmed = self.s.scalar(
+            select(func.count())
+            .select_from(SpeakerRoleAssignment)
+            .join(Speaker, SpeakerRoleAssignment.speaker_id == Speaker.id)
+            .where(Speaker.recording_id == recording_id, SpeakerRoleAssignment.is_confirmed.is_(True))
+        )
+        reassigned = self.s.scalar(
+            select(func.count())
+            .select_from(TranscriptSegment)
+            .where(
+                TranscriptSegment.recording_id == recording_id,
+                TranscriptSegment.speaker_id.is_not(None),
+                TranscriptSegment.speaker_confidence.is_(None),
+            )
+        )
+        return {
+            "speakerCount": len(speakers),
+            "confirmedRoles": int(confirmed or 0),
+            "renamedSpeakers": sum(1 for sp in speakers if sp.display_name is not None),
+            "mergedSpeakers": sum(1 for sp in speakers if sp.is_merged_into is not None),
+            "reassignedSegments": int(reassigned or 0),
+        }
 
     def create_from_turns(self, recording_id: str, labels: Iterable[str]) -> dict[str, Speaker]:
         """Insert one Speaker per distinct diarization cluster label; returns them keyed by label."""

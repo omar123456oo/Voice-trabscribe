@@ -21,6 +21,7 @@ from app.database.repositories.projects import ProjectsRepo, project_to_dto
 from app.database.repositories.recordings import RecordingsRepo, recording_to_dto
 from app.database.repositories.speakers import SpeakersRepo, speaker_to_dto
 from app.database.repositories.transcripts import TranscriptsRepo, segment_to_dto
+from app.diarization.handlers import already_diarized
 from app.model_registry import catalog
 from app.model_registry.install import install_from_directory
 from app.processing.jobs import JobManager
@@ -235,10 +236,20 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
 
     def diarization_start(p: dict) -> dict:
         recording_id = _required_str(p, "recordingId", 36)
+        replace = _optional_bool(p, "replace", False)
         with session_scope(ctx.db) as s:
             recording = RecordingsRepo(s).get(recording_id)  # raises NOT_FOUND
             project_id = recording.project_id
-        return ctx.jobs.submit("diarize", project_id, {"recordingId": recording_id}, recording_id=recording_id)
+            # Same shape as transcription.start's ALREADY_TRANSCRIBED: refuse at the RPC the renderer
+            # awaits, with counts of the user work a re-run would discard, so the UI can ask before
+            # replacing. The diarize handler re-checks this as a race guard.
+            if not replace:
+                summary = SpeakersRepo(s).user_work_summary(recording_id)
+                if summary is not None:
+                    raise already_diarized(summary)
+        return ctx.jobs.submit(
+            "diarize", project_id, {"recordingId": recording_id, "replace": replace}, recording_id=recording_id
+        )
 
     def speakers_list(p: dict) -> list[dict]:
         rid = _required_str(p, "recordingId", 36)

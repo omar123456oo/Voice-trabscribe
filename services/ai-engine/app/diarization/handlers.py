@@ -18,11 +18,19 @@ the child and unpickles the factory there, so `diarizer_factory` must be picklab
 
 Replace semantics
 -----------------
-Diarization output has no user-authored content to protect (unlike transcription's edited
-text), so a successful run unconditionally replaces the recording's Speaker rows. The delete,
-the inserts and the segment updates happen in ONE `session_scope` transaction, after the
-diarizer has already succeeded: a crash or error anywhere leaves the previous diarization
-exactly as it was, never a recording with zero speakers or a half-applied assignment.
+Speaker rows carry user work: renames, merges, splits, manual segment reassignments, and (via
+the `ondelete="CASCADE"` FK) every `SpeakerRoleAssignment`, confirmed ones included. Replacing
+them discards all of it, so -- mirroring transcription's `ALREADY_TRANSCRIBED` -- a recording
+that already has speakers is only re-diarized when the job was started with `replace: true`;
+otherwise it fails with `ALREADY_DIARIZED` and counts of what would be lost. The handler checks
+this twice: at the start (like `transcribe`), and again inside the save transaction after the
+child returns, as a race guard. With `replace: true` the save also refuses if the user's work
+changed while the child was running (the user confirmed replacing what they saw, not edits
+made since).
+
+The delete, the inserts and the segment updates happen in ONE `session_scope` transaction,
+after the diarizer has already succeeded: a crash or error anywhere leaves the previous
+diarization exactly as it was, never a recording with zero speakers or a half-applied assignment.
 """
 
 import logging
@@ -74,6 +82,11 @@ _TIMEOUT_S_PER_AUDIO_S = 2.0
 _POLL_INTERVAL_S = 0.5
 
 _CRASH_MESSAGE = "The diarization model crashed; it may be corrupted or incompatible"
+
+
+def already_diarized(summary: dict) -> EngineError:
+    """The `ALREADY_DIARIZED` refusal; `summary` is `SpeakersRepo.user_work_summary`'s result."""
+    return EngineError("ALREADY_DIARIZED", "This recording already has speakers", data=summary)
 
 
 # ---- segment alignment ----
@@ -209,8 +222,9 @@ def _run_diarizer_isolated(
         raise EngineError("DIARIZATION_FAILED", _CRASH_MESSAGE)
     status, payload = message
     if status != "ok":
+        # The repr can hold internal paths and exception types: log it, never show it to the user.
         log.error("diarizer child raised: %s", payload)
-        raise EngineError("DIARIZATION_FAILED", f"The diarization model could not be used: {payload}")
+        raise EngineError("DIARIZATION_FAILED", _CRASH_MESSAGE)
     return payload
 
 
@@ -236,9 +250,13 @@ def make_diarize_handler(diarizer_factory: DiarizerFactory = make_diarizer) -> H
 
     def handler(ctx: JobContext) -> dict:
         recording_id = ctx.params["recordingId"]
+        replace = bool(ctx.params.get("replace"))
 
         with session_scope(ctx.db) as s:
             rec = RecordingsRepo(s).get(recording_id)  # raises NOT_FOUND
+            work_at_start = SpeakersRepo(s).user_work_summary(recording_id)
+            if work_at_start is not None and not replace:
+                raise already_diarized(work_at_start)
             original_rel = rec.original_path
             enhanced_rel = rec.enhanced_path
             registry = ModelRegistryRepo(s)
@@ -289,6 +307,11 @@ def make_diarize_handler(diarizer_factory: DiarizerFactory = make_diarizer) -> H
 
         # One transaction: old speakers out, new speakers in, every segment re-aligned.
         with session_scope(ctx.db) as s:
+            # Race guard: the child can run for minutes, and speakers may have been created or
+            # edited (rename/merge/split/reassign) meanwhile. Never wipe work nobody agreed to lose.
+            work_now = SpeakersRepo(s).user_work_summary(recording_id)
+            if work_now is not None and (not replace or work_now != work_at_start):
+                raise already_diarized(work_now)
             s.execute(delete(Speaker).where(Speaker.recording_id == recording_id))
             speakers = SpeakersRepo(s).create_from_turns(recording_id, {t.speaker_label for t in turns})
             segments = list(s.scalars(select(TranscriptSegment).where(TranscriptSegment.recording_id == recording_id)))

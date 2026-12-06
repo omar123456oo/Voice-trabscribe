@@ -295,9 +295,77 @@ def test_speakers_rpc_errors(engine, tmp_path):
 
 
 def test_diarization_start_submits_a_diarize_job(engine, tmp_path):
-    rid, *_ = _seed_rpc(tmp_path)
+    eng = init_database(tmp_path / "data")
+    with session_scope(eng) as s:
+        rid = _add_recording(s, ProjectsRepo(s).create("p", None).id)
+    eng.dispose()
     job = engine.call("diarization.start", {"recordingId": rid})["result"]
     assert job["jobType"] == "diarize"
     assert job["recordingId"] == rid
     err = engine.call("diarization.start", {"recordingId": "nope"})["error"]
     assert err["data"]["code"] == "NOT_FOUND"
+
+
+def _seed_user_work(tmp_path):
+    """A diarized recording carrying every kind of user work a re-run would destroy."""
+    rid, a, b, segs = _seed_rpc(tmp_path)
+    eng = init_database(tmp_path / "data")
+    with session_scope(eng) as s:
+        repo = SpeakersRepo(s)
+        c = repo.create_from_turns(rid, {"2"})["2"].id
+        repo.rename(a, "Tower")
+        repo.reassign_segment(segs[0], b)
+        repo.merge(c, a)
+        s.add(SpeakerRoleAssignment(speaker_id=a, role="pilot", source="user", is_confirmed=True))
+        s.add(SpeakerRoleAssignment(speaker_id=b, role="gci", source="ai", is_confirmed=False))
+    eng.dispose()
+    return rid
+
+
+def test_diarization_start_refuses_already_diarized_without_replace(engine, tmp_path):
+    """Re-diarizing replaces every Speaker row (and cascades their role assignments away), so
+    diarization.start itself must refuse with counts of the user work at stake unless `replace: true`."""
+    rid = _seed_user_work(tmp_path)
+
+    resp = engine.call("diarization.start", {"recordingId": rid})
+    assert "result" not in resp
+    assert resp["error"]["data"]["code"] == "ALREADY_DIARIZED"
+    assert resp["error"]["data"]["data"] == {
+        "speakerCount": 3,
+        "confirmedRoles": 1,
+        "renamedSpeakers": 1,
+        "mergedSpeakers": 1,
+        "reassignedSegments": 1,
+    }
+    assert engine.call("diarization.start", {"recordingId": rid, "replace": False})["error"]["data"]["code"] == (
+        "ALREADY_DIARIZED"
+    )
+    # refused before submit: no diarize job was queued
+    assert not any(j["jobType"] == "diarize" for j in engine.call("jobs.list", {})["result"])
+
+
+def test_diarization_start_with_replace_submits_the_job(engine, tmp_path):
+    rid = _seed_user_work(tmp_path)
+    job = engine.call("diarization.start", {"recordingId": rid, "replace": True})["result"]
+    assert job["jobType"] == "diarize"
+    assert job["recordingId"] == rid
+    assert engine.call("diarization.start", {"recordingId": rid, "replace": "yes"})["error"]["code"] == -32602
+
+
+def test_user_work_summary_is_none_without_speakers_and_counts_only_this_recording(db):
+    eng, rid, other_rid = db
+    with session_scope(eng) as s:
+        assert SpeakersRepo(s).user_work_summary(rid) is None
+        sp = SpeakersRepo(s).create_from_turns(rid, {"0"})["0"]
+        other = SpeakersRepo(s).create_from_turns(other_rid, {"0"})["0"]
+        _add_segment(s, rid, 0, sp.id)  # AI-aligned: has a confidence, so not a manual reassignment
+        s.add(SpeakerRoleAssignment(speaker_id=other.id, role="pilot", source="user", is_confirmed=True))
+        SpeakersRepo(s).rename(other.id, "Elsewhere")
+    with session_scope(eng) as s:
+        assert SpeakersRepo(s).user_work_summary(rid) == {
+            "speakerCount": 1,
+            "confirmedRoles": 0,
+            "renamedSpeakers": 0,
+            "mergedSpeakers": 0,
+            "reassignedSegments": 0,
+        }
