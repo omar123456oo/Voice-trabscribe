@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 export const MEDIA_SCHEME = 'ovi-media';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const VARIANTS = new Set(['original', 'peaks']);
+const VARIANTS = new Set(['original', 'peaks', 'enhanced']);
 
 const MEDIA_MIME: Record<string, string> = {
   '.wav': 'audio/wav',
@@ -22,7 +22,7 @@ const MEDIA_MIME: Record<string, string> = {
   '.json': 'application/json',
 };
 
-export type MediaVariant = 'original' | 'peaks';
+export type MediaVariant = 'original' | 'peaks' | 'enhanced';
 
 /** `ovi-media://recording/<uuid>/<original|peaks>` → its parts, or null for anything else. */
 export function parseMediaUrl(url: string): { id: string; variant: MediaVariant } | null {

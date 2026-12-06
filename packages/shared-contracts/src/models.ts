@@ -93,6 +93,7 @@ export const recordingSchema = z.object({
   status: recordingStatusSchema,
   note: z.string().nullable(),
   createdAt: isoString,
+  hasEnhancedAudio: z.boolean().optional(),
 });
 export type RecordingDto = z.infer<typeof recordingSchema>;
 
@@ -117,7 +118,7 @@ export const audioCandidateSchema = z.object({
 });
 export type AudioCandidateDto = z.infer<typeof audioCandidateSchema>;
 
-export const jobTypeSchema = z.enum(['import_audio', 'export_project', 'restore_project', 'transcribe']);
+export const jobTypeSchema = z.enum(['import_audio', 'export_project', 'restore_project', 'transcribe', 'enhance', 'diarize']);
 export const jobStatusSchema = z.enum(['queued', 'running', 'completed', 'failed', 'cancelled']);
 export const jobSchema = z.object({
   id: uuid,
@@ -163,6 +164,7 @@ export const transcriptSegmentSchema = z.object({
   editedText: z.string().nullable(),
   language: z.string().nullable(),
   confidence: z.number().nullable(),
+  speakerConfidence: z.number().nullable().optional(),
   isOverlap: z.boolean(),
   isUserModified: z.boolean(),
   updatedAt: isoString,
@@ -175,3 +177,28 @@ export const peaksSchema = z.object({
   peaks: z.array(z.number().min(0).max(1)),
 });
 export type PeaksDto = z.infer<typeof peaksSchema>;
+
+export const speakerSchema = z.object({
+  id: uuid,
+  recordingId: uuid,
+  label: z.string(),
+  displayName: z.string().nullable(),
+  color: z.string().nullable(),
+  isMergedInto: uuid.nullable(),
+});
+export type SpeakerDto = z.infer<typeof speakerSchema>;
+
+export const speakerRoleSchema = z.enum(['pilot', 'gci', 'unknown', 'other']);
+export type SpeakerRole = z.infer<typeof speakerRoleSchema>;
+
+export const speakerRoleAssignmentSchema = z.object({
+  id: uuid,
+  speakerId: uuid,
+  role: speakerRoleSchema,
+  customRole: z.string().nullable(),
+  source: z.enum(['ai', 'user', 'mapping']),
+  confidence: z.number().nullable(),
+  isConfirmed: z.boolean(),
+  createdAt: isoString,
+});
+export type SpeakerRoleAssignmentDto = z.infer<typeof speakerRoleAssignmentSchema>;
