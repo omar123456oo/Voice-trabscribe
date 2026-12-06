@@ -14,7 +14,10 @@ Each stand-in ignores the feature values and emits a constant ERB gain `g` and a
 whose only non-zero tap is the "current frame" tap (also `g`). The whole pipeline therefore
 reduces to `y = g * x` (before the attenuation-limit mix), which lets the tests check the STFT /
 ISTFT round trip, resampling, frame alignment and deep-filter tap indexing exactly, without the
-real model.
+real model. Further stand-ins put a complex coefficient on a single (current, past or future) DF
+tap, so the re/im layout, sign convention and tap-to-frame offset of the deep filter are checked
+too. The feature extraction (`_erb_features`, `_unit_norm_features`, `_shift_lookahead`) never
+reaches the stand-ins' outputs, so it has its own unit tests against hand-computed values.
 
 `test_real_model_reduces_noise` runs against the real export when OVI_DEEPFILTERNET_DIR points
 at an extracted `DeepFilterNet3_onnx.tar.gz` (enc.onnx, erb_dec.onnx, df_dec.onnx, config.ini).
@@ -70,7 +73,7 @@ def _vi(name: str, shape):
     return helper.make_tensor_value_info(name, TensorProto.FLOAT, shape)
 
 
-def _write_fixture(model_dir: Path, gain: float) -> Path:
+def _write_fixture(model_dir: Path, gain: float, taps: np.ndarray | None = None) -> Path:
     model_dir.mkdir(parents=True, exist_ok=True)
     (model_dir / "config.ini").write_text(CONFIG_INI)
     ones64 = np.ones((1, 64, 1, 1), dtype=np.float32)
@@ -136,10 +139,13 @@ def _write_fixture(model_dir: Path, gain: float) -> Path:
         [_vi("m", [1, 1, "S", 32])],
     )
 
-    # coefs [1, S, 96, 10], last axis = (df_order=5, re/im). Only tap n=2 (the current frame,
-    # since df_order - 1 - df_lookahead = 2 past frames precede it) is non-zero: real part `gain`.
-    taps = np.zeros(10, dtype=np.float32)
-    taps[2 * 2] = gain
+    # coefs [1, S, 96, 10], last axis = (df_order=5, re/im). By default only tap n=2 (the current
+    # frame, since df_order - 1 - df_lookahead = 2 past frames precede it) is non-zero: real part
+    # `gain`. Callers may pass their own 10 values (tap-major, re then im) instead.
+    if taps is None:
+        taps = np.zeros(10, dtype=np.float32)
+        taps[2 * 2] = gain
+    taps = np.asarray(taps, dtype=np.float32)
     df_nodes = [
         helper.make_node("ReduceMean", ["c0"], ["c0m"], axes=[1], keepdims=1),  # [1,1,S,96]
         helper.make_node("Transpose", ["c0m"], ["c0t"], perm=[0, 2, 3, 1]),  # [1,S,96,1]
@@ -270,9 +276,98 @@ def test_missing_model_file_raises(tmp_path):
 def test_erb_widths_match_libdf_for_deepfilternet3():
     # libDF `erb_fb(48000, 960, 32, 2)`; widths must cover all 481 rfft bins.
     widths = denoiser._erb_widths(48000, 960, 32, 2)
-    assert len(widths) == 32
+    expected = [2] * 13 + [5, 5, 7, 7, 8, 10, 12, 13, 15, 18, 20, 24, 28, 31, 37, 42, 50, 56, 67]
+    assert widths.tolist() == expected
     assert int(widths.sum()) == 481
-    assert int(widths.min()) >= 2
+
+
+def test_shift_lookahead_moves_frames_earlier_and_zero_fills():
+    # DfNet.pad_feat: frame t takes the features of frame t + lookahead; the last frames are zero.
+    feat = np.arange(10, dtype=np.float32).reshape(1, 1, 5, 2)
+    out = denoiser._shift_lookahead(feat, 2)
+    expected = np.array([[4, 5], [6, 7], [8, 9], [0, 0], [0, 0]], dtype=np.float32)
+    np.testing.assert_array_equal(out[0, 0], expected)
+    np.testing.assert_array_equal(denoiser._shift_lookahead(feat, 0), feat)
+    np.testing.assert_array_equal(denoiser._shift_lookahead(feat, 5), np.zeros_like(feat))
+
+
+def test_erb_features_hand_computed():
+    # Two bands of widths [1, 2], alpha 0.5, initial mean state linspace(-60, -90, 2) = [-60, -90].
+    #   t0: powers [100, 100, 100] -> band means [100, 100] -> 20 dB each.
+    #       state = 0.5 * 20 + 0.5 * [-60, -90] = [-20, -35] -> (20 - state) / 40 = [1.0, 1.375]
+    #   t1: powers [1, 0, 2] -> band means [1, 1] (mean, not sum) -> 0 dB each.
+    #       state = 0.5 * 0 + 0.5 * [-20, -35] = [-10, -17.5] -> (0 - state) / 40 = [0.25, 0.4375]
+    spec = np.array([[10 + 0j, 10j, 10 + 0j], [1 + 0j, 0j, np.sqrt(2) * 1j]], dtype=np.complex64)
+    out = denoiser._erb_features(spec, np.array([1, 2]), 0.5)
+    np.testing.assert_allclose(out, [[1.0, 1.375], [0.25, 0.4375]], atol=1e-5)
+
+
+def test_unit_norm_features_hand_computed():
+    # alpha 0.5, initial state linspace(0.001, 0.0001, 2) = [0.001, 0.0001]; state tracks |X|.
+    #   t0: |X| = [5, 1] -> state = [2.5005, 0.50005];  out = X / sqrt(state)
+    #   t1: |X| = [0, 2] -> state = [1.25025, 1.250025]; out = X / sqrt(state)
+    spec = np.array([[3 + 4j, 1j], [0j, -2 + 0j]], dtype=np.complex64)
+    out = denoiser._unit_norm_features(spec, 0.5)
+    expected = np.array(
+        [
+            [(3 + 4j) / np.sqrt(2.5005), 1j / np.sqrt(0.50005)],
+            [0j, -2 / np.sqrt(1.250025)],
+        ]
+    )
+    assert out.dtype == np.complex64
+    np.testing.assert_allclose(out, expected, rtol=1e-5, atol=1e-7)
+
+
+def test_graph_run_rejects_missing_output_name(identity_fixture_dir):
+    import onnxruntime as ort
+
+    sess = ort.InferenceSession(str(identity_fixture_dir / "erb_dec.onnx"), providers=["CPUExecutionProvider"])
+    feeds = {
+        "emb": np.zeros((1, 3, 512), np.float32),
+        "e3": np.zeros((1, 64, 3, 8), np.float32),
+        "e2": np.zeros((1, 64, 3, 8), np.float32),
+        "e1": np.zeros((1, 64, 3, 16), np.float32),
+        "e0": np.zeros((1, 64, 3, 32), np.float32),
+    }
+    assert set(denoiser._Graphs._run(sess, feeds, "m")) == {"m"}
+    with pytest.raises(ValueError, match="no output 'coefs'"):
+        denoiser._Graphs._run(sess, feeds, "coefs")
+
+
+# (DF tap index n, complex coefficient). Tap n multiplies spectrum frame t + n - 2, i.e. it shifts
+# the low band by (n - 2) hops: n=1 delays by one hop, n=3 advances by one hop.
+@pytest.mark.parametrize(
+    ("tap", "coef"),
+    [(2, 1j), (2, 0.6 - 0.8j), (1, -0.5 + 0.5j), (3, 0.8 + 0.6j)],
+)
+def test_complex_df_tap_rotates_and_shifts_low_band(tmp_path, tap, coef):
+    # Low band (bins < nb_df = 96, i.e. < 4.8 kHz at 48 kHz) goes through the deep filter only,
+    # so a single complex tap c on frame offset d = tap - 2 must give, per tone cos(w t + phi),
+    #     |c| * cos(w (t + d * hop / sr) + phi + arg(c)).
+    # A conjugated coefficient (wrong imaginary sign), a re/im layout swap or an off-by-one tap
+    # index all produce a clearly different waveform.
+    taps = np.zeros(10, dtype=np.float32)
+    taps[2 * tap] = coef.real
+    taps[2 * tap + 1] = coef.imag
+    model_dir = _write_fixture(tmp_path / "dfn_complex", gain=1.0, taps=taps)
+
+    sr, hop = 48000, 480
+    rng = np.random.default_rng(5)
+    t = np.arange(int(1.5 * sr)) / sr
+    freqs = rng.uniform(150.0, 3500.0, size=12)
+    phases = rng.uniform(0, 2 * np.pi, size=12)
+    shift = (tap - 2) * hop / sr
+    tones = list(zip(freqs, phases, strict=True))
+    x = sum(np.cos(2 * np.pi * f * t + ph) for f, ph in tones)
+    y = sum(abs(coef) * np.cos(2 * np.pi * f * (t + shift) + ph + np.angle(coef)) for f, ph in tones)
+    scale = 0.3 / np.max(np.abs(x))
+    noisy = (scale * x).astype(np.float32)
+    expected = scale * y
+
+    out = denoiser.enhance(noisy, sr, "high", model_dir)
+    inner = slice(4800, -4800)
+    err = rms(out[inner] - expected[inner]) / rms(expected[inner])
+    assert err < 0.01, err
 
 
 @pytest.mark.skipif(not os.environ.get("OVI_DEEPFILTERNET_DIR"), reason="real DeepFilterNet3 export not available")

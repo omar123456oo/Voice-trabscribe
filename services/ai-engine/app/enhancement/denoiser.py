@@ -254,7 +254,9 @@ class _Graphs:
             feeds[inp.name] = np.ascontiguousarray(available[inp.name], dtype=np.float32)
         names = [o.name for o in sess.get_outputs()]
         if wanted is not None:
-            names = [wanted] if wanted in names else names[:1]
+            if wanted not in names:
+                raise ValueError(f"DeepFilterNet graph has no output '{wanted}' (outputs: {names})")
+            names = [wanted]
         return dict(zip(names, sess.run(names, feeds), strict=True))
 
 
