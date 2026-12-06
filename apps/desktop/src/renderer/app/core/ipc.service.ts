@@ -11,6 +11,7 @@ export class IpcError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    readonly data?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'IpcError';
@@ -25,7 +26,7 @@ export class IpcService {
   async invoke<C extends IpcChannel>(channel: C, payload: IpcRequest<C>): Promise<IpcResponse<C>> {
     if (!this.api) throw new IpcError('NO_BRIDGE', 'Desktop bridge is not available');
     const r = await this.api.invoke(channel, payload);
-    if (!r.ok) throw new IpcError(r.error.code, r.error.message);
+    if (!r.ok) throw new IpcError(r.error.code, r.error.message, r.error.data);
     return r.data;
   }
 

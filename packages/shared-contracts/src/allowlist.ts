@@ -24,6 +24,15 @@ export const IPC_CHANNELS = [
   'recording:discard',
   'jobs:list',
   'jobs:cancel',
+  'models:list',
+  'models:pick-package',
+  'models:install',
+  'models:remove',
+  'models:recommended',
+  'transcription:start',
+  'transcripts:list',
+  'transcripts:update-segment',
+  'transcripts:reset-segment',
 ] as const;
 export type IpcChannel = (typeof IPC_CHANNELS)[number];
 

@@ -5,6 +5,7 @@ import { ProcessingMonitorComponent } from './modules/jobs/processing-monitor.co
 import { ProjectDetailComponent } from './modules/projects/project-detail/project-detail.component';
 import { ProjectListComponent } from './modules/projects/project-list/project-list.component';
 import { DashboardComponent } from './modules/dashboard/dashboard.component';
+import { ModelManagerComponent } from './modules/models/model-manager.component';
 import { PlannedScreenComponent } from './modules/placeholder/planned-screen.component';
 
 export interface NavItem {
@@ -39,7 +40,7 @@ export const routes: Routes = [
   { path: 'projects', component: ProjectListComponent },
   { path: 'projects/:id', component: ProjectDetailComponent },
   { path: 'jobs', component: ProcessingMonitorComponent },
-  planned('transcription', 'nav.transcription', 3),
+  { path: 'transcription', component: ModelManagerComponent },
   planned('speakers', 'nav.speakers', 4),
   planned('topics', 'nav.topics', 5),
   planned('reports', 'nav.reports', 6),

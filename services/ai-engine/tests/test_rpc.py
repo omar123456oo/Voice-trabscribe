@@ -33,11 +33,17 @@ def server():
     def app_err(p):
         raise EngineError("NOT_FOUND", "project not found")
 
+    def app_err_with_data(p):
+        # Mirrors the real transcribe-job case (app.transcription.handlers.make_transcribe_handler):
+        # EngineError("ALREADY_TRANSCRIBED", ..., data={"editedSegments": 1}).
+        raise EngineError("ALREADY_TRANSCRIBED", "already transcribed", data={"editedSegments": 1})
+
     def boom(p):
         raise RuntimeError("secret internals")
 
     s.register("bad", bad)
     s.register("app_err", app_err)
+    s.register("app_err_with_data", app_err_with_data)
     s.register("boom", boom)
     return s
 
@@ -80,6 +86,17 @@ def test_engine_error_maps_to_32000_with_code(server):
     [r] = run_server(server, req(1, "app_err"))
     assert r["error"]["code"] == -32000
     assert r["error"]["data"]["code"] == "NOT_FOUND"
+    assert "data" not in r["error"]["data"]  # no extra payload: nothing to nest
+
+
+def test_engine_error_data_reaches_the_wire_nested_under_data(server):
+    """EngineError's optional `data` (e.g. ALREADY_TRANSCRIBED's editedSegments count) must reach the
+    client nested under its own "data" key, never splatted into the envelope -- so it can never collide
+    with (and silently clobber) the outer "code" field."""
+    [r] = run_server(server, req(1, "app_err_with_data"))
+    assert r["error"]["code"] == -32000
+    assert r["error"]["data"]["code"] == "ALREADY_TRANSCRIBED"
+    assert r["error"]["data"]["data"] == {"editedSegments": 1}
 
 
 def test_unexpected_exception_hides_details(server):

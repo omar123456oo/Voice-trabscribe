@@ -96,7 +96,7 @@ def test_ready_reports_schema_revision(tmp_path):
     e = EngineProc(tmp_path / "d")
     try:
         ready = e.read_message()
-        assert ready["params"]["schemaRevision"] == "0002"
+        assert ready["params"]["schemaRevision"] == "0003"
     finally:
         e.close()
 

@@ -1,6 +1,9 @@
 import json
+import math
+import struct
 import subprocess
 import sys
+import wave
 from pathlib import Path
 
 import pytest
@@ -104,3 +107,109 @@ def audio_fixtures(tmp_path_factory):
     (d / "empty.wav").write_bytes(b"")
     (d / "truncated.mp3").write_bytes((d / "tone.mp3").read_bytes()[:300])
     return d
+
+
+# ---- transcription job fixtures ----
+
+RATE = 16000
+
+
+def _tone_wav(path: Path, ms: int = 1000, freq: float = 440.0, amp: float = 0.25) -> None:
+    n = RATE * ms // 1000
+    pcm = b"".join(struct.pack("<h", int(amp * 32767 * math.sin(2 * math.pi * freq * i / RATE))) for i in range(n))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(RATE)
+        f.writeframes(pcm)
+
+
+def _build_env_with_recording(tmp_path):
+    from app.audio import storage
+    from app.database.engine import init_database, session_scope
+    from app.database.models import Recording
+    from app.database.repositories.model_registry import ModelRegistryRepo
+    from app.database.repositories.projects import ProjectsRepo
+    from app.processing.context import JobContext
+
+    eng = init_database(tmp_path)
+    with session_scope(eng) as s:
+        pid = ProjectsRepo(s).create("p", None).id
+        model = ModelRegistryRepo(s).create(
+            kind="asr",
+            name="fake-model",
+            version="1.0.0",
+            path="models/asr/fake-model-1.0.0",
+            sha256="0" * 64,
+            size_bytes=1,
+            licence="MIT",
+            status="installed",
+        )
+        model_id = model.id
+        rec = Recording(
+            project_id=pid,
+            source="import",
+            original_path="",
+            file_name="a.wav",
+            format="wav",
+            codec="pcm_s16le",
+            duration_ms=1000,
+            sample_rate=RATE,
+            channels=1,
+            size_bytes=0,
+            status="imported",
+        )
+        s.add(rec)
+        s.flush()
+        rel = storage.original_rel_path(pid, rec.id, ".wav")
+        rec.original_path = rel
+        recording_id = rec.id
+
+    _tone_wav(tmp_path / rel)
+
+    ctx = JobContext(
+        job_id="job-1",
+        project_id=pid,
+        params={
+            "recordingId": recording_id,
+            "modelId": model_id,
+            "language": "auto",
+            "vocabularyPrompt": None,
+            "replace": False,
+        },
+        db=eng,
+        data_dir=tmp_path,
+        progress=lambda fraction, stage=None: None,
+        check_cancelled=lambda: None,
+    )
+    return ctx, recording_id, eng
+
+
+@pytest.fixture
+def env_with_recording(tmp_path):
+    ctx, recording_id, eng = _build_env_with_recording(tmp_path)
+    yield ctx, recording_id
+    eng.dispose()
+
+
+@pytest.fixture
+def env_with_transcribed_and_edited_recording(tmp_path):
+    from app.database.engine import session_scope
+    from app.database.models import TranscriptSegment
+
+    ctx, recording_id, eng = _build_env_with_recording(tmp_path)
+    with session_scope(eng) as s:
+        s.add(
+            TranscriptSegment(
+                recording_id=recording_id,
+                seq=0,
+                start_ms=0,
+                end_ms=500,
+                original_text="hello",
+                edited_text="hello there",
+                is_user_modified=True,
+            )
+        )
+    yield ctx, recording_id
+    eng.dispose()

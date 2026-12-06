@@ -47,3 +47,13 @@ export async function pickBackupFile(win: BrowserWindow | null): Promise<string 
   const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
   return r.canceled || r.filePaths.length === 0 ? null : r.filePaths[0];
 }
+
+/** Open dialog for a local model package directory. Returns the chosen directory, or null when cancelled. */
+export async function pickModelPackage(win: BrowserWindow | null): Promise<string | null> {
+  const options: Electron.OpenDialogOptions = {
+    title: 'Install model',
+    properties: ['openDirectory'],
+  };
+  const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  return r.canceled || r.filePaths.length === 0 ? null : r.filePaths[0];
+}

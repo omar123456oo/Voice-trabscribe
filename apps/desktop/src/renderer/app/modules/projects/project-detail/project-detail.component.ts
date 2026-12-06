@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { ProjectDto, RecordingDto } from '@ovi/shared-contracts';
-import { map } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import { EngineStatusService } from '../../../core/engine-status.service';
 import { describeError } from '../../../core/errors';
 import { formatBytes, formatDate, formatTime } from '../../../core/format';
@@ -11,9 +11,12 @@ import { TranslationService } from '../../../core/i18n/translation.service';
 import { IpcError, IpcService } from '../../../core/ipc.service';
 import { JobsService } from '../../../core/jobs.service';
 import { NotificationService } from '../../../core/notification.service';
+import { ConfirmDialogComponent, type ConfirmData } from '../../../shared/confirm-dialog.component';
 import { StateMessageComponent } from '../../../shared/state-message.component';
 import { AudioPlayerComponent } from '../../audio/audio-player/audio-player.component';
 import { JobListComponent } from '../../jobs/job-list.component';
+import { TranscribeDialogComponent, type TranscribeData, type TranscribeResult } from '../../transcription/transcribe-dialog.component';
+import { TranscriptPanelComponent } from '../../transcription/transcript-panel.component';
 import { ProjectActions } from '../project-actions';
 
 type Tab = 'recordings' | 'history';
@@ -21,7 +24,7 @@ type Tab = 'recordings' | 'history';
 @Component({
   selector: 'ovi-project-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, StateMessageComponent, AudioPlayerComponent, JobListComponent],
+  imports: [RouterLink, StateMessageComponent, AudioPlayerComponent, JobListComponent, TranscriptPanelComponent],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
 })
@@ -46,8 +49,10 @@ export class ProjectDetailComponent {
   protected readonly history = computed(() => this.jobsSvc.jobs().filter((j) => j.projectId === this.id()));
   protected readonly activeImports = computed(() => this.history().filter((j) => j.status === 'queued' || j.status === 'running'));
   protected readonly selected = computed(() => this.recordings()?.find((r) => r.id === this.selectedId()) ?? null);
-  /** Changes whenever a job of this project finishes, to refresh the recordings. */
-  private readonly finishedKey = computed(() =>
+  protected readonly player = viewChild(AudioPlayerComponent);
+  /** Changes whenever a job of this project finishes, to refresh the recordings and the transcript
+   * panel (a re-transcribe keeps the same recording id, so it would otherwise never reload, I6). */
+  protected readonly finishedKey = computed(() =>
     this.history()
       .filter((j) => j.status === 'completed' || j.status === 'failed' || j.status === 'cancelled')
       .map((j) => j.id)
@@ -97,6 +102,13 @@ export class ProjectDetailComponent {
     return r.status === 'imported' || r.status === 'recovered' || r.status === 'processed';
   }
 
+  /** True while a transcribe job for this recording is queued or running. */
+  protected transcribing(r: RecordingDto): boolean {
+    return this.jobsSvc
+      .jobs()
+      .some((j) => j.recordingId === r.id && j.jobType === 'transcribe' && (j.status === 'queued' || j.status === 'running'));
+  }
+
   protected select(r: RecordingDto): void {
     if (this.playable(r)) this.selectedId.set(r.id);
   }
@@ -144,6 +156,65 @@ export class ProjectDetailComponent {
 
   protected async cancelJob(id: string): Promise<void> {
     await this.run(() => this.jobsSvc.cancel(id));
+  }
+
+  protected async transcribe(): Promise<void> {
+    const r = this.selected();
+    if (!r || !this.playable(r) || this.transcribing(r)) return;
+    await this.run(async () => {
+      const models = (await this.ipc.invoke('models:list', {})).filter((m) => m.status !== 'invalid');
+      const ref = this.dialog.open<TranscribeDialogComponent, TranscribeData, TranscribeResult>(TranscribeDialogComponent, {
+        data: {
+          title: this.i18n.t('transcription.dialog.title'),
+          models,
+          modelLabel: this.i18n.t('transcription.dialog.model'),
+          languageLabel: this.i18n.t('transcription.dialog.language'),
+          languages: [
+            { value: 'auto', label: this.i18n.t('transcription.dialog.language.auto') },
+            { value: 'ar', label: this.i18n.t('transcription.dialog.language.ar') },
+            { value: 'en', label: this.i18n.t('transcription.dialog.language.en') },
+          ],
+          vocabularyLabel: this.i18n.t('transcription.dialog.vocabulary'),
+          submitLabel: this.i18n.t('transcription.dialog.submit'),
+          cancelLabel: this.i18n.t('projects.create.cancel'),
+        },
+      });
+      const choice = await firstValueFrom(ref.afterClosed());
+      if (!choice) return;
+      await this.startTranscription(r.id, choice);
+    });
+  }
+
+  private async startTranscription(recordingId: string, choice: TranscribeResult, replace = false): Promise<void> {
+    try {
+      const job = await this.ipc.invoke('transcription:start', {
+        recordingId,
+        modelId: choice.modelId,
+        language: choice.language,
+        vocabularyPrompt: choice.vocabularyPrompt,
+        ...(replace ? { replace: true } : {}),
+      });
+      this.jobsSvc.upsert(job);
+      this.notify?.success(this.i18n.t('transcription.started'));
+      this.tab.set('history');
+    } catch (e) {
+      if (e instanceof IpcError && e.code === 'ALREADY_TRANSCRIBED') {
+        const raw = e.data?.['editedSegments'];
+        const count = typeof raw === 'number' ? raw : 0;
+        const ref = this.dialog.open<ConfirmDialogComponent, ConfirmData, boolean>(ConfirmDialogComponent, {
+          data: {
+            title: this.i18n.t('transcription.replace.title'),
+            message: this.i18n.t('transcription.replace.message', { count }),
+            confirmLabel: this.i18n.t('transcription.replace.confirm'),
+            cancelLabel: this.i18n.t('projects.create.cancel'),
+            danger: true,
+          },
+        });
+        if (await firstValueFrom(ref.afterClosed())) await this.startTranscription(recordingId, choice, true);
+        return;
+      }
+      throw e;
+    }
   }
 
   protected statusChip(r: RecordingDto): string {

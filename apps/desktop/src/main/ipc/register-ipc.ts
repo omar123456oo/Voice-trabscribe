@@ -23,8 +23,15 @@ export interface IpcMainLike {
 export interface EngineLike {
   status(): EngineStatusDto;
   restart(): Promise<void>;
-  client(): { call<T = unknown>(method: string, params?: unknown): Promise<T> };
+  client(): { call<T = unknown>(method: string, params?: unknown, opts?: { timeoutMs?: number }): Promise<T> };
 }
+
+// models.install hashes and copies a whole model package (up to several GB for large-v3) inside a
+// single RPC call. The default 30s call timeout is tuned for ordinary metadata calls and can be
+// exceeded by that copy on slow disks; give this one call specifically a lot more room rather than
+// raising the default for every other call too (I5 partial fix -- this stays a synchronous call,
+// not a background job: see the ledger's fix-wave ruling for why that's deliberately out of scope).
+const MODEL_INSTALL_TIMEOUT_MS = 10 * 60 * 1000;
 
 type Logger = (level: 'warn' | 'error', message: string) => void;
 
@@ -36,12 +43,14 @@ export interface MainDeps {
   pickBackupDestination?: (defaultName: string) => Promise<string | null>;
   /** Open dialog for a backup; null when cancelled. */
   pickBackupFile?: () => Promise<string | null>;
+  /** Directory picker for a local model package; null when cancelled. */
+  pickModelPackage?: () => Promise<string | null>;
 }
 
 const probeResultSchema = audioCandidateSchema.omit({ token: true });
 
-function fail(code: string, message: string): IpcResult<never> {
-  return { ok: false, error: { code, message } };
+function fail(code: string, message: string, data?: Record<string, unknown>): IpcResult<never> {
+  return { ok: false, error: data ? { code, message, data } : { code, message } };
 }
 
 function senderUrl(event: unknown): string | undefined {
@@ -87,12 +96,13 @@ async function callEngine(
   params: unknown,
   schema: z.ZodType,
   log: Logger,
+  callOpts?: { timeoutMs?: number },
 ): Promise<IpcResult<unknown>> {
   if (engine.status().state !== 'ready') {
     return fail('ENGINE_UNAVAILABLE', 'The AI engine is not running');
   }
   try {
-    const raw = await engine.client().call(method, params);
+    const raw = await engine.client().call(method, params, callOpts);
     const res = schema.safeParse(raw);
     if (!res.success) {
       log('error', `engine returned invalid data for ${channel}: ${res.error.message}`);
@@ -100,7 +110,7 @@ async function callEngine(
     }
     return { ok: true, data: res.data };
   } catch (e) {
-    if (e instanceof EngineRpcError) return fail(e.appCode, e.message);
+    if (e instanceof EngineRpcError) return fail(e.appCode, e.message, e.data);
     log('error', `ipc ${channel} failed: ${(e as Error).stack ?? e}`);
     return fail('INTERNAL', 'Unexpected error');
   }
@@ -137,6 +147,41 @@ async function importFiles(
     { projectId: req.projectId, paths },
     ipcContract['audio:import'].response,
     log,
+  );
+}
+
+async function pickModelPackage(engine: EngineLike, deps: MainDeps, log: Logger): Promise<IpcResult<unknown>> {
+  if (engine.status().state !== 'ready') {
+    return fail('ENGINE_UNAVAILABLE', 'The AI engine is not running');
+  }
+  try {
+    const dir = await deps.pickModelPackage!();
+    if (!dir) return { ok: true, data: null };
+    return { ok: true, data: { token: deps.tokens.issue(dir) } };
+  } catch (e) {
+    log('error', `ipc models:pick-package failed: ${(e as Error).stack ?? e}`);
+    return fail('INTERNAL', 'Unexpected error');
+  }
+}
+
+async function installModel(
+  engine: EngineLike,
+  deps: MainDeps,
+  req: { token: string },
+  log: Logger,
+): Promise<IpcResult<unknown>> {
+  const path = deps.tokens.resolve(req.token);
+  if (path === null) {
+    return fail('SELECTION_EXPIRED', 'The selected folder is no longer available. Select it again.');
+  }
+  return callEngine(
+    engine,
+    'models:install',
+    'models.install',
+    { path },
+    ipcContract['models:install'].response,
+    log,
+    { timeoutMs: MODEL_INSTALL_TIMEOUT_MS },
   );
 }
 
@@ -200,6 +245,12 @@ async function handle(
     const file = await deps.pickBackupFile();
     if (!file) return { ok: true, data: null };
     return callEngine(engine, channel, 'projects.restore', { archivePath: file }, jobSchema, log);
+  }
+  if (channel === 'models:pick-package' && deps?.pickModelPackage) {
+    return pickModelPackage(engine, deps, log);
+  }
+  if (channel === 'models:install' && deps) {
+    return installModel(engine, deps, req.data as { token: string }, log);
   }
   if ((MAIN_HANDLED_CHANNELS as readonly string[]).includes(channel)) {
     return fail('NOT_SUPPORTED', `${channel} is not available yet`);

@@ -117,7 +117,7 @@ export const audioCandidateSchema = z.object({
 });
 export type AudioCandidateDto = z.infer<typeof audioCandidateSchema>;
 
-export const jobTypeSchema = z.enum(['import_audio', 'export_project', 'restore_project']);
+export const jobTypeSchema = z.enum(['import_audio', 'export_project', 'restore_project', 'transcribe']);
 export const jobStatusSchema = z.enum(['queued', 'running', 'completed', 'failed', 'cancelled']);
 export const jobSchema = z.object({
   id: uuid,
@@ -135,6 +135,39 @@ export const jobSchema = z.object({
   finishedAt: isoString.nullable(),
 });
 export type JobDto = z.infer<typeof jobSchema>;
+
+export const modelKindSchema = z.enum(['asr', 'vad', 'denoise', 'diarization', 'llm', 'embedding']);
+export type ModelKind = z.infer<typeof modelKindSchema>;
+export const modelStatusSchema = z.enum(['installed', 'verified', 'invalid']);
+export type ModelStatus = z.infer<typeof modelStatusSchema>;
+export const modelSchema = z.object({
+  id: uuid,
+  kind: modelKindSchema,
+  name: z.string(),
+  version: z.string(),
+  sizeBytes: count,
+  licence: z.string(),
+  status: modelStatusSchema,
+  installedAt: isoString,
+});
+export type ModelDto = z.infer<typeof modelSchema>;
+
+export const transcriptSegmentSchema = z.object({
+  id: uuid,
+  recordingId: uuid,
+  speakerId: uuid.nullable(),
+  seq: count,
+  startMs: count,
+  endMs: count,
+  originalText: z.string(),
+  editedText: z.string().nullable(),
+  language: z.string().nullable(),
+  confidence: z.number().nullable(),
+  isOverlap: z.boolean(),
+  isUserModified: z.boolean(),
+  updatedAt: isoString,
+});
+export type TranscriptSegmentDto = z.infer<typeof transcriptSegmentSchema>;
 
 export const peaksSchema = z.object({
   recordingId: uuid,

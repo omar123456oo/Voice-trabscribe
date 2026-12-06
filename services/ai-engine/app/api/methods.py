@@ -6,17 +6,22 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
-from sqlalchemy import Engine
+from sqlalchemy import Engine, select
 
 from app.api.rpc import RpcServer
 from app.audio import storage
 from app.audio.probe import probe
 from app.core.errors import EngineError, InvalidParams
 from app.database.engine import session_scope
+from app.database.models import TranscriptSegment
 from app.database.repositories import settings as settings_repo
 from app.database.repositories.dashboard import dashboard_stats
+from app.database.repositories.model_registry import ModelRegistryRepo, model_to_dto
 from app.database.repositories.projects import ProjectsRepo, project_to_dto
 from app.database.repositories.recordings import RecordingsRepo, recording_to_dto
+from app.database.repositories.transcripts import TranscriptsRepo, segment_to_dto
+from app.model_registry import catalog
+from app.model_registry.install import install_from_directory
 from app.processing.jobs import JobManager
 from app.projects import archive
 from app.recording.live import LiveRecordings
@@ -120,6 +125,23 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
         with session_scope(ctx.db) as s:
             return settings_repo.set_value(s, p.get("key"), p.get("value"))
 
+    def models_list(p: dict) -> list[dict]:
+        with session_scope(ctx.db) as s:
+            return [model_to_dto(m) for m in ModelRegistryRepo(s).list()]
+
+    def models_install(p: dict) -> dict:
+        return install_from_directory(ctx.db, ctx.data_dir, Path(_required_str(p, "path")))
+
+    def models_remove(p: dict) -> dict:
+        with session_scope(ctx.db) as s:
+            ModelRegistryRepo(s).delete(_required_str(p, "id", 36), ctx.data_dir)
+        return {"ok": True}
+
+    def models_recommended(p: dict) -> dict:
+        info = hardware.system_info()
+        key = catalog.recommend(info["cpuThreads"], info["ramTotalBytes"])
+        return {"modelKey": key, "reason": f"based on {info['cpuThreads']} CPU threads and available RAM"}
+
     def audio_probe(p: dict) -> dict:
         path = Path(_required_str(p, "path"))
         out: dict = {"fileName": path.name, "sizeBytes": path.stat().st_size if path.is_file() else 0}
@@ -156,6 +178,61 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
         with session_scope(ctx.db) as s:
             ProjectsRepo(s).get(pid)
         return [ctx.jobs.submit("import_audio", pid, {"sourcePath": path}) for path in paths]
+
+    def transcription_start(p: dict) -> dict:
+        recording_id = _required_str(p, "recordingId", 36)
+        model_id = _required_str(p, "modelId", 36)
+        language = p.get("language")
+        vocabulary_prompt = p.get("vocabularyPrompt")
+        replace = _optional_bool(p, "replace", False)
+        with session_scope(ctx.db) as s:
+            recording = RecordingsRepo(s).get(recording_id)  # raises NOT_FOUND
+            ModelRegistryRepo(s).get(model_id)  # raises NOT_FOUND
+            project_id = recording.project_id
+            # Refuse here, at the RPC the renderer actually awaits, not only in the background job
+            # (handlers.py keeps its own check too, as a race guard): the UI's replace-confirmation
+            # flow needs `transcription.start` itself to throw ALREADY_TRANSCRIBED with the edited
+            # count, or re-transcribing can never be confirmed from the UI (C1).
+            if not replace:
+                existing = list(
+                    s.scalars(select(TranscriptSegment).where(TranscriptSegment.recording_id == recording_id))
+                )
+                if existing:
+                    edited = sum(1 for seg in existing if seg.is_user_modified)
+                    raise EngineError(
+                        "ALREADY_TRANSCRIBED",
+                        "This recording already has transcript segments",
+                        data={"editedSegments": edited},
+                    )
+        return ctx.jobs.submit(
+            "transcribe",
+            project_id,
+            {
+                "recordingId": recording_id,
+                "modelId": model_id,
+                "language": language,
+                "vocabularyPrompt": vocabulary_prompt,
+                "replace": replace,
+            },
+            recording_id=recording_id,
+        )
+
+    def transcripts_list(p: dict) -> list[dict]:
+        rid = _required_str(p, "recordingId", 36)
+        with session_scope(ctx.db) as s:
+            return [segment_to_dto(seg) for seg in TranscriptsRepo(s).list(rid)]
+
+    def transcripts_update_segment(p: dict) -> dict:
+        seg_id = _required_str(p, "id", 36)
+        edited_text = p.get("editedText")
+        if not isinstance(edited_text, str):
+            raise InvalidParams("editedText must be a string")
+        with session_scope(ctx.db) as s:
+            return segment_to_dto(TranscriptsRepo(s).update_text(seg_id, edited_text))
+
+    def transcripts_reset_segment(p: dict) -> dict:
+        with session_scope(ctx.db) as s:
+            return segment_to_dto(TranscriptsRepo(s).reset(_required_str(p, "id", 36)))
 
     def jobs_list(p: dict) -> list[dict]:
         pid = p.get("projectId")
@@ -228,3 +305,11 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     server.register("dashboard.stats", stats)
     server.register("settings.get", settings_get)
     server.register("settings.set", settings_set)
+    server.register("models.list", models_list)
+    server.register("models.install", models_install)
+    server.register("models.remove", models_remove)
+    server.register("models.recommended", models_recommended)
+    server.register("transcription.start", transcription_start)
+    server.register("transcripts.list", transcripts_list)
+    server.register("transcripts.updateSegment", transcripts_update_segment)
+    server.register("transcripts.resetSegment", transcripts_reset_segment)

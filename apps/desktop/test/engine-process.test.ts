@@ -43,6 +43,12 @@ describe('resolveEnginePaths', () => {
     expect(r.pythonPath).toBe('/opt/py');
   });
 
+  it('OVI_ENGINE_DIR overrides the engine directory', () => {
+    const r = resolveEnginePaths(false, { OVI_ENGINE_DIR: '/opt/fake-engine' }, { platform: 'linux', appRoot: '/r/a/b', resourcesPath: '/x' });
+    expect(r.engineDir).toBe('/opt/fake-engine');
+    expect(r.pythonPath).toBe(join('/opt/fake-engine', '.venv', 'bin', 'python'));
+  });
+
   it('packaged build uses resources/engine', () => {
     const r = resolveEnginePaths(true, {}, { platform: 'win32', appRoot: '/a', resourcesPath: '/res' });
     expect(r.engineDir).toBe(join('/res', 'engine'));

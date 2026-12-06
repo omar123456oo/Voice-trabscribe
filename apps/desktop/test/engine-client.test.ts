@@ -1,3 +1,4 @@
+import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EngineClient, EngineRpcError } from '../src/main/engine/engine-client';
 import { spawnFake, waitFor } from './helpers';
@@ -49,12 +50,46 @@ describe('EngineClient', () => {
     child.kill();
   });
 
+  it('carries the inner error.data payload through as EngineRpcError.data', async () => {
+    const stdout = new PassThrough();
+    const child = {
+      stdin: { write: (_d: string, _e: string, cb: (err?: Error) => void) => cb(), on: () => undefined },
+      stdout,
+      once: () => undefined,
+    } as unknown as ConstructorParameters<typeof EngineClient>[0];
+    const client = track(new EngineClient(child));
+    const pending = rejection(client.call('transcription.start'));
+    stdout.write(
+      `${JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        error: {
+          code: -32000,
+          message: 'Segments already transcribed',
+          data: { code: 'ALREADY_TRANSCRIBED', data: { editedSegments: 1 } },
+        },
+      })}\n`,
+    );
+    const err = await pending;
+    expect(err.appCode).toBe('ALREADY_TRANSCRIBED');
+    expect(err.data).toEqual({ editedSegments: 1 });
+  });
+
   it('call rejects on timeout', async () => {
     const child = spawnFake();
     const client = track(new EngineClient(child, { timeoutMs: 200 }));
     const err = await rejection(client.call('sleep', { seconds: 2 }));
     expect(err).toBeInstanceOf(EngineRpcError);
     expect(err.appCode).toBe('ENGINE_TIMEOUT');
+    child.kill();
+  });
+
+  it('a per-call timeoutMs overrides the client default (I5: models:install needs more room)', async () => {
+    const child = spawnFake();
+    // Default timeout is short; this call's own override is long enough to survive the sleep.
+    const client = track(new EngineClient(child, { timeoutMs: 200 }));
+    const result = await client.call('sleep', { seconds: 0.5 }, { timeoutMs: 5_000 });
+    expect(result).toEqual({ method: 'sleep', params: { seconds: 0.5 } });
     child.kill();
   });
 

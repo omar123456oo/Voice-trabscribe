@@ -7,6 +7,7 @@ export class EngineRpcError extends Error {
     readonly rpcCode: number,
     message: string,
     readonly appCode: string = mapRpcCode(rpcCode),
+    readonly data?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'EngineRpcError';
@@ -61,16 +62,17 @@ export class EngineClient {
     this.listeners.push(cb);
   }
 
-  call<T = unknown>(method: string, params: unknown = {}): Promise<T> {
+  call<T = unknown>(method: string, params: unknown = {}, opts: { timeoutMs?: number } = {}): Promise<T> {
     if (this.disposed) {
       return Promise.reject(new EngineRpcError(-32001, 'AI engine is not running', 'ENGINE_UNAVAILABLE'));
     }
     const id = this.nextId++;
+    const timeoutMs = opts.timeoutMs ?? this.timeoutMs;
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(new EngineRpcError(-32002, `AI engine did not answer ${method} in time`, 'ENGINE_TIMEOUT'));
-      }, this.timeoutMs);
+      }, timeoutMs);
       this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer });
       const frame = JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n';
       this.child.stdin.write(frame, 'utf8', (err) => {
@@ -97,7 +99,13 @@ export class EngineClient {
   private onLine(raw: string): void {
     const line = raw.trim();
     if (!line) return;
-    let msg: { id?: number; method?: string; params?: unknown; result?: unknown; error?: { code: number; message: string; data?: { code?: string } } };
+    let msg: {
+      id?: number;
+      method?: string;
+      params?: unknown;
+      result?: unknown;
+      error?: { code: number; message: string; data?: { code?: string; data?: Record<string, unknown> } };
+    };
     try {
       msg = JSON.parse(line);
     } catch {
@@ -117,7 +125,14 @@ export class EngineClient {
     clearTimeout(p.timer);
     this.pending.delete(msg.id as number);
     if (msg.error) {
-      p.reject(new EngineRpcError(msg.error.code, msg.error.message, msg.error.data?.code ?? mapRpcCode(msg.error.code)));
+      p.reject(
+        new EngineRpcError(
+          msg.error.code,
+          msg.error.message,
+          msg.error.data?.code ?? mapRpcCode(msg.error.code),
+          msg.error.data?.data,
+        ),
+      );
     } else {
       p.resolve(msg.result);
     }

@@ -75,6 +75,17 @@ describe('registerIpc', () => {
     expect(r).toEqual({ ok: false, error: { code: 'INVALID_INPUT', message: 'name is required' } });
   });
 
+  it('passes EngineRpcError data through to the IpcResult error', async () => {
+    const { handlers } = setup(async () => {
+      throw new EngineRpcError(-32000, 'Segments already transcribed', 'ALREADY_TRANSCRIBED', { editedSegments: 1 });
+    });
+    const r = await handlers.get('projects:create')!(goodEvent, { name: 'x' });
+    expect(r).toEqual({
+      ok: false,
+      error: { code: 'ALREADY_TRANSCRIBED', message: 'Segments already transcribed', data: { editedSegments: 1 } },
+    });
+  });
+
   it('hides unexpected errors', async () => {
     const { handlers } = setup(async () => {
       throw new Error('stack secrets');
@@ -181,6 +192,84 @@ describe('main-handled audio channels', () => {
     forward('job.updated', { id: 'broken' });
     forward('something.else', {});
     expect(sent).toEqual([['jobs:updated', job]]);
+  });
+});
+
+describe('main-handled model channels', () => {
+  const model = {
+    id: '4f0c2f8e-6a8b-4c55-9d2e-0b9f8f0b7a12',
+    kind: 'asr',
+    name: 'whisper-small',
+    version: '1.0.0',
+    sizeBytes: 123,
+    licence: 'MIT',
+    status: 'verified',
+    installedAt: '2026-12-04T00:00:00Z',
+  };
+
+  function setupModels(picked: string | null) {
+    const handlers = new Map<string, Handler>();
+    const ipcMain: IpcMainLike = { handle: (c, fn) => void handlers.set(c, fn as Handler) };
+    const calls: [string, unknown][] = [];
+    const callOpts: unknown[] = [];
+    const tokens = new PathTokenStore();
+    const engine: EngineLike = {
+      status: () => ({ state: 'ready' }),
+      restart: async () => undefined,
+      client: () =>
+        ({
+          call: async (m: string, p?: unknown, opts?: unknown) => {
+            calls.push([m, p]);
+            callOpts.push(opts);
+            if (m === 'models.install') return model;
+            throw new Error('unexpected');
+          },
+        }) as never,
+    };
+    registerIpc(ipcMain, engine, () => undefined, {
+      pickFiles: async () => [],
+      tokens,
+      pickModelPackage: async () => picked,
+    });
+    return { handlers, calls, callOpts, tokens };
+  }
+
+  it('models:pick-package issues a token for the chosen directory', async () => {
+    const { handlers, calls } = setupModels('/home/u/models/whisper-small');
+    const r = (await handlers.get('models:pick-package')!(goodEvent, {})) as { ok: true; data: { token: string } | null };
+    expect(r.ok).toBe(true);
+    expect(r.data?.token).toBeTypeOf('string');
+    expect(JSON.stringify(r.data)).not.toContain('/home/u');
+    expect(calls).toEqual([]);
+  });
+
+  it('models:pick-package returns null when dialog cancelled', async () => {
+    const { handlers, calls } = setupModels(null);
+    expect(await handlers.get('models:pick-package')!(goodEvent, {})).toEqual({ ok: true, data: null });
+    expect(calls).toEqual([]);
+  });
+
+  it('models:install resolves the token and calls models.install with the path', async () => {
+    const { handlers, calls, tokens } = setupModels(null);
+    const t = tokens.issue('/home/u/models/whisper-small');
+    const r = await handlers.get('models:install')!(goodEvent, { token: t });
+    expect(r).toEqual({ ok: true, data: model });
+    expect(calls).toEqual([['models.install', { path: '/home/u/models/whisper-small' }]]);
+  });
+
+  it('models:install uses a longer call timeout than the default (I5): hashing/copying a multi-GB package can exceed it', async () => {
+    const { handlers, callOpts, tokens } = setupModels(null);
+    const t = tokens.issue('/home/u/models/whisper-small');
+    await handlers.get('models:install')!(goodEvent, { token: t });
+    expect(callOpts).toHaveLength(1);
+    expect((callOpts[0] as { timeoutMs?: number } | undefined)?.timeoutMs).toBeGreaterThan(30_000);
+  });
+
+  it('models:install rejects an expired or unknown token', async () => {
+    const { handlers, calls } = setupModels(null);
+    const r = await handlers.get('models:install')!(goodEvent, { token: 'x'.repeat(32) });
+    expect(r).toMatchObject({ ok: false, error: { code: 'SELECTION_EXPIRED' } });
+    expect(calls).toEqual([]);
   });
 });
 

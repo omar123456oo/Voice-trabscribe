@@ -72,7 +72,7 @@ def test_export_includes_recordings_and_jobs_history(env, audio_fixtures):
         names = set(z.namelist())
         manifest = json.loads(z.read("manifest.json"))
         content = json.loads(z.read("data.json"))
-    assert manifest["format"] == 1 and manifest["schemaRevision"] == "0002"
+    assert manifest["format"] == 1 and manifest["schemaRevision"] == "0003"
     assert manifest["project"]["name"] == "تمرين الشمال"
     assert len(content["recordings"]) == 2
     assert [j["status"] for j in content["jobs"]] == ["completed"]  # running jobs are not history yet

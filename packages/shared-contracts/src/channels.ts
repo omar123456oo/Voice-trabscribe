@@ -3,6 +3,7 @@ import {
   audioCandidateSchema,
   jobSchema,
   jobStatusSchema,
+  modelSchema,
   peaksSchema,
   recordingSchema,
   dashboardStatsSchema,
@@ -10,6 +11,7 @@ import {
   projectSchema,
   settingsMapSchema,
   systemInfoSchema,
+  transcriptSegmentSchema,
   uiLanguageSchema,
   uiThemeSchema,
 } from './models';
@@ -99,6 +101,35 @@ export const ipcContract = {
     ]),
     response: settingsMapSchema,
   },
+  'models:list': { request: empty, response: z.array(modelSchema) },
+  'models:pick-package': { request: empty, response: z.object({ token: z.string().min(16) }).nullable() },
+  'models:install': {
+    request: z.object({ token: z.string().min(16).max(128) }).strict(),
+    response: modelSchema,
+  },
+  'models:remove': { request: byId, response: z.object({ ok: z.literal(true) }) },
+  'models:recommended': {
+    request: empty,
+    response: z.object({ modelKey: z.string(), reason: z.string() }),
+  },
+  'transcription:start': {
+    request: z
+      .object({
+        recordingId: id,
+        modelId: id,
+        language: z.enum(['ar', 'en', 'auto']),
+        vocabularyPrompt: z.string().optional(),
+        replace: z.boolean().optional(),
+      })
+      .strict(),
+    response: jobSchema,
+  },
+  'transcripts:list': { request: z.object({ recordingId: id }).strict(), response: z.array(transcriptSegmentSchema) },
+  'transcripts:update-segment': {
+    request: z.object({ id, editedText: z.string() }).strict(),
+    response: transcriptSegmentSchema,
+  },
+  'transcripts:reset-segment': { request: byId, response: transcriptSegmentSchema },
 } as const satisfies Record<IpcChannel, { request: z.ZodType; response: z.ZodType }>;
 
 export type IpcRequest<C extends IpcChannel> = z.input<(typeof ipcContract)[C]['request']>;
@@ -107,6 +138,7 @@ export type IpcResponse<C extends IpcChannel> = z.output<(typeof ipcContract)[C]
 export interface IpcErrorBody {
   code: string;
   message: string;
+  data?: Record<string, unknown>;
 }
 export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: IpcErrorBody };
 
@@ -118,6 +150,8 @@ export const MAIN_HANDLED_CHANNELS = [
   'recording:append',
   'projects:export',
   'projects:restore',
+  'models:pick-package',
+  'models:install',
 ] as const satisfies readonly IpcChannel[];
 export type MainHandledChannel = (typeof MAIN_HANDLED_CHANNELS)[number];
 
@@ -140,4 +174,11 @@ export const ENGINE_METHOD: Record<Exclude<IpcChannel, MainHandledChannel>, stri
   'recording:discard': 'recordings.discard_live',
   'jobs:list': 'jobs.list',
   'jobs:cancel': 'jobs.cancel',
+  'models:list': 'models.list',
+  'models:remove': 'models.remove',
+  'models:recommended': 'models.recommended',
+  'transcription:start': 'transcription.start',
+  'transcripts:list': 'transcripts.list',
+  'transcripts:update-segment': 'transcripts.updateSegment',
+  'transcripts:reset-segment': 'transcripts.resetSegment',
 };

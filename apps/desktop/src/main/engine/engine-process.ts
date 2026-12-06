@@ -35,7 +35,8 @@ export function resolveEnginePaths(
   info: PlatformInfo,
 ): { pythonPath: string; engineDir: string } {
   const win = info.platform === 'win32';
-  const engineDir = isPackaged ? join(info.resourcesPath, 'engine') : join(resolve(info.appRoot, '..', '..'), 'services', 'ai-engine');
+  let engineDir = isPackaged ? join(info.resourcesPath, 'engine') : join(resolve(info.appRoot, '..', '..'), 'services', 'ai-engine');
+  if (env.OVI_ENGINE_DIR) engineDir = env.OVI_ENGINE_DIR;
   let pythonPath: string;
   if (env.OVI_PYTHON) pythonPath = env.OVI_PYTHON;
   else if (isPackaged) pythonPath = win ? join(engineDir, 'python', 'python.exe') : join(engineDir, 'python', 'bin', 'python3');

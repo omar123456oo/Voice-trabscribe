@@ -49,8 +49,15 @@ test('Arabic interface switches to right-to-left', async () => {
 test('planned screens show an honest empty state', async () => {
   const { app, page } = await launch(freshDataDir());
   try {
+    await waitEngineReady(page);
+    // Transcription (Phase 3) is real now: its model manager has no sample data, so it
+    // shows its own honest empty state rather than the generic "planned" placeholder.
     await page.getByTestId('nav-transcription').click();
-    await expect(page.getByTestId('planned-state')).toContainText('Phase 3');
+    await expect(page.getByTestId('models-empty')).toBeVisible();
+
+    // Speakers (Phase 4) is still unbuilt and uses the generic placeholder.
+    await page.getByTestId('nav-speakers').click();
+    await expect(page.getByTestId('planned-state')).toContainText('Phase 4');
   } finally {
     await app.close();
   }

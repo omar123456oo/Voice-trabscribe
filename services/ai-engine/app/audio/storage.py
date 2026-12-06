@@ -48,6 +48,21 @@ def resolve_inside(data_dir: Path, rel: str) -> Path | None:
     return p if p.is_relative_to(root) else None
 
 
+def models_root(data_dir: Path) -> Path:
+    return Path(data_dir) / "models"
+
+
+def resolve_inside_models(data_dir: Path, rel: str) -> Path | None:
+    """Resolve a stored relative path; None if it would leave <data_dir>/models.
+
+    Same containment check as `resolve_inside`, but rooted at the model registry's own
+    subtree rather than `projects/` (used by `app.model_registry.install` and `delete()`).
+    """
+    root = models_root(data_dir).resolve()
+    p = (Path(data_dir) / rel).resolve()
+    return p if p.is_relative_to(root) else None
+
+
 def make_read_only(path: Path) -> None:
     os.chmod(path, READ_ONLY)
 
