@@ -24,6 +24,7 @@ def segment_to_dto(seg: TranscriptSegment) -> dict:
         "language": seg.language,
         "confidence": seg.confidence,
         "isOverlap": seg.is_overlap,
+        "speakerConfidence": seg.speaker_confidence,
         "isUserModified": seg.is_user_modified,
         "updatedAt": seg.updated_at,
     }

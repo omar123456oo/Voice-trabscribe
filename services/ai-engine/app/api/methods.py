@@ -19,6 +19,7 @@ from app.database.repositories.dashboard import dashboard_stats
 from app.database.repositories.model_registry import ModelRegistryRepo, model_to_dto
 from app.database.repositories.projects import ProjectsRepo, project_to_dto
 from app.database.repositories.recordings import RecordingsRepo, recording_to_dto
+from app.database.repositories.speakers import SpeakersRepo, speaker_to_dto
 from app.database.repositories.transcripts import TranscriptsRepo, segment_to_dto
 from app.model_registry import catalog
 from app.model_registry.install import install_from_directory
@@ -232,6 +233,53 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
             recording_id=recording_id,
         )
 
+    def diarization_start(p: dict) -> dict:
+        recording_id = _required_str(p, "recordingId", 36)
+        with session_scope(ctx.db) as s:
+            recording = RecordingsRepo(s).get(recording_id)  # raises NOT_FOUND
+            project_id = recording.project_id
+        return ctx.jobs.submit("diarize", project_id, {"recordingId": recording_id}, recording_id=recording_id)
+
+    def speakers_list(p: dict) -> list[dict]:
+        rid = _required_str(p, "recordingId", 36)
+        with session_scope(ctx.db) as s:
+            return [speaker_to_dto(sp) for sp in SpeakersRepo(s).list(rid)]
+
+    def speakers_rename(p: dict) -> dict:
+        speaker_id = _required_str(p, "id", 36)
+        display_name = p.get("displayName")
+        if display_name is not None and (not isinstance(display_name, str) or len(display_name) > 200):
+            raise InvalidParams("displayName must be a string of at most 200 characters, or null")
+        with session_scope(ctx.db) as s:
+            return speaker_to_dto(SpeakersRepo(s).rename(speaker_id, display_name))
+
+    def speakers_merge(p: dict) -> dict:
+        source_id = _required_str(p, "sourceId", 36)
+        target_id = _required_str(p, "targetId", 36)
+        with session_scope(ctx.db) as s:
+            SpeakersRepo(s).merge(source_id, target_id)
+        return {"ok": True}
+
+    def speakers_reassign_segment(p: dict) -> dict:
+        segment_id = _required_str(p, "segmentId", 36)
+        speaker_id = _required_str(p, "speakerId", 36)
+        with session_scope(ctx.db) as s:
+            SpeakersRepo(s).reassign_segment(segment_id, speaker_id)
+        return {"ok": True}
+
+    def speakers_split(p: dict) -> dict:
+        speaker_id = _required_str(p, "speakerId", 36)
+        segment_ids = p.get("segmentIds")
+        if (
+            not isinstance(segment_ids, list)
+            or not segment_ids
+            or len(segment_ids) > 100_000
+            or not all(isinstance(x, str) and 0 < len(x) <= 36 for x in segment_ids)
+        ):
+            raise InvalidParams("segmentIds must be a non-empty list of segment ids")
+        with session_scope(ctx.db) as s:
+            return speaker_to_dto(SpeakersRepo(s).split(speaker_id, segment_ids))
+
     def transcripts_list(p: dict) -> list[dict]:
         rid = _required_str(p, "recordingId", 36)
         with session_scope(ctx.db) as s:
@@ -329,3 +377,9 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     server.register("transcripts.list", transcripts_list)
     server.register("transcripts.updateSegment", transcripts_update_segment)
     server.register("transcripts.resetSegment", transcripts_reset_segment)
+    server.register("diarization.start", diarization_start)
+    server.register("speakers.list", speakers_list)
+    server.register("speakers.rename", speakers_rename)
+    server.register("speakers.merge", speakers_merge)
+    server.register("speakers.reassignSegment", speakers_reassign_segment)
+    server.register("speakers.split", speakers_split)

@@ -6,6 +6,8 @@ from typing import Any
 
 from sqlalchemy import Engine
 
+from app.diarization import handlers as diarization_handlers
+from app.diarization.diarizer import DiarizerFactory, make_diarizer
 from app.enhancement import denoiser
 from app.enhancement import handlers as enhancement_handlers
 from app.processing import handlers
@@ -23,6 +25,7 @@ def build_job_manager(
         model_dir, compute_type
     ),
     enhance_fn: enhancement_handlers.EnhanceFn = denoiser.enhance,
+    diarizer_factory: DiarizerFactory = make_diarizer,
 ) -> JobManager:
     return JobManager(
         db,
@@ -34,6 +37,7 @@ def build_job_manager(
             "restore_project": archive.restore_project,
             "transcribe": transcription_handlers.make_transcribe_handler(whisper_factory),
             "enhance": enhancement_handlers.make_enhance_handler(enhance_fn),
+            "diarize": diarization_handlers.make_diarize_handler(diarizer_factory),
         },
         cleanups={
             "import_audio": lambda ctx, job: handlers.cleanup_import(ctx, job.recording_id),
@@ -41,5 +45,6 @@ def build_job_manager(
             "restore_project": archive.cleanup_restore,
             "transcribe": lambda ctx, job: transcription_handlers.cleanup_transcribe(ctx, job.recording_id, job.id),
             "enhance": lambda ctx, job: enhancement_handlers.cleanup_enhance(ctx, job.recording_id),
+            "diarize": lambda ctx, job: diarization_handlers.cleanup_diarize(ctx, job.recording_id),
         },
     )
