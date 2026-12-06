@@ -10,6 +10,7 @@ dependencies = [
     "faster-whisper>=1.2.1",
     "numpy>=2.5.5",
     "onnxruntime>=1.32.0",
+    "sherpa-onnx>=2.0.3",
 ]
 
 [dependency-groups]
