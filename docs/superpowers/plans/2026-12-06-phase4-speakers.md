@@ -251,6 +251,7 @@ git commit -m "feat(engine): sherpa-onnx VAD + offline speaker diarization modul
 
 **Interfaces:**
 - Consumes: `make_diarizer`/`DiarizerFactory`/`SpeakerTurn` from Task 4; `ModelRegistryRepo.find_by_kind_and_name` from Task 3.
+- **Process-isolation requirement (added after Task 4's review — read before writing the handler):** Task 4's review confirmed, by reproducing it, that sherpa-onnx's native library calls `exit(255)` directly (no Python exception, not caught by `try`/`except`, not caught by a worker thread) when a model file parses as valid ONNX but is the wrong kind of model for the config it's loaded into (e.g. a non-Silero graph handed to `SileroVadModelConfig`, or a segmentation model missing expected metadata). Since this app's job handlers run in-process (not as OS subprocesses) and a hard process exit would kill the entire engine — every in-flight job, the whole RPC server — this handler MUST run `diarizer_factory(...).process(pcm)` inside a child process it spawns itself (`multiprocessing.get_context("spawn").Process`, not `fork`, since forking after native libraries have loaded shared state is its own risk), communicating the resulting `list[SpeakerTurn]` back via a `multiprocessing.Queue` or a pipe. If the child process exits non-zero or dies without sending a result, raise `EngineError("DIARIZATION_FAILED", "The diarization model crashed; it may be corrupted or incompatible")`. This is a new pattern in this codebase (the existing `decode_to_pcm` only subprocess-isolates the external `ffmpeg` binary, not an in-process Python/native library call) — write it as a small, self-contained helper (e.g. `_run_diarizer_isolated(diarizer_factory, vad_path, seg_path, emb_path, pcm) -> list[SpeakerTurn]`) rather than threading `multiprocessing` concerns through the rest of the handler.
 - Produces: `assign_segments(turns: list[SpeakerTurn], segments: list[TranscriptSegment]) -> None` (mutates `speaker_id`, `speaker_confidence`, `is_overlap` in place, per the Global Constraints overlap-fraction and ≥20%-double-coverage rules).
 - Produces: `SpeakersRepo.create_from_turns(recording_id: str, labels: set[str]) -> dict[str, Speaker]`, `.list(recording_id) -> list[Speaker]`, `.rename(speaker_id, display_name) -> Speaker`, `.merge(source_id, target_id) -> None`, `.reassign_segment(segment_id, speaker_id) -> None`, `.split(speaker_id: str, segment_ids: list[str]) -> Speaker` (creates a new `Speaker` row on the same recording with a fresh `label`, reassigns exactly the given `segment_ids` — which must all currently belong to `speaker_id` — to the new speaker's id, leaves every other segment of `speaker_id` untouched).
 - Produces: job type `"diarize"`, params `{"recordingId": id}`; RPC `diarization.start(recordingId) -> JobDto`, `speakers.list(recordingId) -> list[SpeakerDto]`, `speakers.rename(id, displayName) -> SpeakerDto`, `speakers.merge(sourceId, targetId) -> void`, `speakers.reassignSegment(segmentId, speakerId) -> void`, `speakers.split(speakerId, segmentIds) -> SpeakerDto`.
@@ -276,6 +277,12 @@ def test_diarize_handler_rerun_does_not_duplicate_speakers(tmp_env):
     first_count = len(speakers_repo.list(recording_id))
     run_job_to_completion(submit_diarize_job(recording_id))
     assert len(speakers_repo.list(recording_id)) == first_count
+
+def test_diarize_handler_maps_child_process_crash_to_diarization_failed():
+    # inject a diarizer_factory whose fake .process() calls os._exit(1) inside the child
+    # (simulating sherpa-onnx's hard-exit behavior) and assert the job fails with
+    # EngineError("DIARIZATION_FAILED", ...), not a hung job or a killed test process.
+    ...
 
 def test_merge_reassigns_segments_and_marks_merged():
     speakers_repo.merge(source_id, target_id)
