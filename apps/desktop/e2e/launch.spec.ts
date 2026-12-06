@@ -58,6 +58,13 @@ test('planned screens show an honest empty state', async () => {
     // Speakers (Phase 4) is still unbuilt and uses the generic placeholder.
     await page.getByTestId('nav-speakers').click();
     await expect(page.getByTestId('planned-state')).toContainText('Phase 4');
+
+    // Reports and Settings are real screens now, not placeholders.
+    await page.getByTestId('nav-reports').click();
+    await expect(page.getByTestId('reports-no-projects')).toBeVisible();
+    await page.getByTestId('nav-settings').click();
+    await expect(page.getByTestId('settings-theme')).toBeVisible();
+    await expect(page.getByTestId('planned-state')).toHaveCount(0);
   } finally {
     await app.close();
   }

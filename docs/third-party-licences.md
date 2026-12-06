@@ -18,6 +18,14 @@ The application is distributed commercially. Every dependency must allow commerc
 | IBM Plex Sans, IBM Plex Sans Arabic (@fontsource) | UI text | OFL-1.1 |
 | Material Symbols (material-symbols) | UI icons | Apache-2.0 |
 | FFmpeg / ffprobe (BtbN `lgpl` build, n8.1) | Audio decoding, probing, peaks | **LGPL-2.1-or-later** (see below) |
+| fpdf2 | PDF report layout | **LGPL-3.0-only** (see below) |
+| python-bidi | Right-to-left reordering for Arabic in PDF reports | **LGPL-3.0** (see below) |
+| arabic-reshaper | Arabic glyph joining for PDF reports | MIT |
+| Noto Sans, Noto Naskh Arabic (vendored in `services/ai-engine/app/reports/fonts/`) | PDF report text | OFL-1.1 |
+
+### fpdf2 and python-bidi (LGPL)
+
+Both are used as unmodified Python packages imported at runtime, installed as separate files in the engine's environment, so a user can replace them. Distribution obligations: ship the LGPL-3.0 licence text and a notice naming both packages, keep them as separately replaceable installed packages (not merged into a single binary that prevents swapping), and offer the source of the exact versions shipped.
 
 ### FFmpeg (LGPL)
 

@@ -27,6 +27,7 @@ from app.model_registry.install import install_from_directory
 from app.processing.jobs import JobManager
 from app.projects import archive
 from app.recording.live import LiveRecordings
+from app.reports.handlers import export_report
 from app.system import hardware
 
 log = logging.getLogger(__name__)
@@ -291,6 +292,11 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
         with session_scope(ctx.db) as s:
             return speaker_to_dto(SpeakersRepo(s).split(speaker_id, segment_ids))
 
+    def reports_export(p: dict) -> dict:
+        rid = _required_str(p, "recordingId", 36)
+        dest = _required_str(p, "destPath", 4096)
+        return export_report(ctx.db, rid, dest)
+
     def transcripts_list(p: dict) -> list[dict]:
         rid = _required_str(p, "recordingId", 36)
         with session_scope(ctx.db) as s:
@@ -377,6 +383,7 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     server.register("projects.create", projects_create)
     server.register("projects.list", projects_list)
     server.register("dashboard.stats", stats)
+    server.register("reports.export", reports_export)
     server.register("settings.get", settings_get)
     server.register("settings.set", settings_set)
     server.register("models.list", models_list)

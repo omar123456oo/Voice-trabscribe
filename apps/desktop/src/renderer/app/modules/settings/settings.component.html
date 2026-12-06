@@ -1,0 +1,45 @@
+<header class="page-head">
+  <div>
+    <h1>{{ i18n.t('settings.title') }}</h1>
+    <p class="lead">{{ i18n.t('settings.lead') }}</p>
+  </div>
+</header>
+
+@if (error()) {
+  <ovi-state-message icon="error" tone="error" [text]="error()" data-testid="settings-error" />
+}
+
+<section class="panel">
+  <div class="row">
+    <div class="row__text">
+      <h2 id="lang-label">{{ i18n.t('settings.language') }}</h2>
+      <p class="hint">{{ i18n.t('settings.languageHint') }}</p>
+    </div>
+    <div class="segmented" role="group" aria-labelledby="lang-label" data-testid="settings-language">
+      @for (l of languages; track l.value) {
+        <button type="button" [attr.aria-pressed]="i18n.lang() === l.value" [attr.lang]="l.value" (click)="setLang(l.value)"
+          [attr.data-testid]="'lang-' + l.value">{{ l.label }}</button>
+      }
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="row__text">
+      <h2 id="theme-label">{{ i18n.t('settings.theme') }}</h2>
+    </div>
+    <div class="segmented" role="group" aria-labelledby="theme-label" data-testid="settings-theme">
+      @for (t of themeOptions; track t) {
+        <button type="button" [attr.aria-pressed]="themes.theme() === t" (click)="setTheme(t)"
+          [attr.data-testid]="'theme-' + t">{{ i18n.t('settings.theme.' + t) }}</button>
+      }
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="row__text">
+      <h2>{{ i18n.t('settings.privacy') }}</h2>
+      <p class="hint">{{ i18n.t('settings.privacyText') }}</p>
+    </div>
+    <span class="material-symbols-outlined lock" aria-hidden="true">lock</span>
+  </div>
+</section>

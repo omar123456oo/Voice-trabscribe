@@ -62,6 +62,11 @@ export const ipcContract = {
   'projects:delete': { request: byId, response: z.object({ ok: z.literal(true) }) },
   'projects:export': { request: byId, response: jobSchema.nullable() },
   'projects:restore': { request: empty, response: jobSchema.nullable() },
+  /** Main shows a save dialog first; `null` when the user cancels it. */
+  'reports:export': {
+    request: z.object({ recordingId: id, defaultName: z.string().max(400) }).strict(),
+    response: z.object({ sizeBytes: z.number().int().nonnegative() }).nullable(),
+  },
   'audio:pick-files': { request: empty, response: z.array(audioCandidateSchema) },
   'audio:import': {
     request: z.object({ projectId: id, tokens: z.array(z.string().min(16).max(128)).min(1).max(50) }).strict(),
@@ -150,6 +155,7 @@ export const MAIN_HANDLED_CHANNELS = [
   'recording:append',
   'projects:export',
   'projects:restore',
+  'reports:export',
   'models:pick-package',
   'models:install',
 ] as const satisfies readonly IpcChannel[];

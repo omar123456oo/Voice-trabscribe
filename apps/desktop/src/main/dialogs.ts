@@ -37,6 +37,19 @@ export async function pickBackupDestination(win: BrowserWindow | null, defaultNa
   return r.filePath.toLowerCase().endsWith('.oviproj') ? r.filePath : `${r.filePath}.oviproj`;
 }
 
+/** Save dialog for a PDF report. Returns the chosen path (ending in .pdf) or null. */
+export async function pickReportDestination(win: BrowserWindow | null, defaultName: string): Promise<string | null> {
+  const options: Electron.SaveDialogOptions = {
+    title: 'Export PDF report',
+    defaultPath: `${safeFileName(defaultName)}.pdf`,
+    filters: [{ name: 'PDF document', extensions: ['pdf'] }],
+    properties: ['showOverwriteConfirmation', 'createDirectory'],
+  };
+  const r = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+  if (r.canceled || !r.filePath) return null;
+  return r.filePath.toLowerCase().endsWith('.pdf') ? r.filePath : `${r.filePath}.pdf`;
+}
+
 /** Open dialog for a project backup. */
 export async function pickBackupFile(win: BrowserWindow | null): Promise<string | null> {
   const options: Electron.OpenDialogOptions = {

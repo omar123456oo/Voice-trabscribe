@@ -41,6 +41,8 @@ export interface MainDeps {
   tokens: PathTokenStore;
   /** Save dialog for a backup; null when cancelled. */
   pickBackupDestination?: (defaultName: string) => Promise<string | null>;
+  /** Save dialog for a PDF report; null when cancelled. */
+  pickReportDestination?: (defaultName: string) => Promise<string | null>;
   /** Open dialog for a backup; null when cancelled. */
   pickBackupFile?: () => Promise<string | null>;
   /** Directory picker for a local model package; null when cancelled. */
@@ -239,6 +241,13 @@ async function handle(
     const dest = await deps.pickBackupDestination((project.data as { name: string }).name);
     if (!dest) return { ok: true, data: null };
     return callEngine(engine, channel, 'projects.export', { projectId: id, destPath: dest }, jobSchema, log);
+  }
+  if (channel === 'reports:export' && deps?.pickReportDestination) {
+    const { recordingId, defaultName } = req.data as { recordingId: string; defaultName: string };
+    if (engine.status().state !== 'ready') return fail('ENGINE_UNAVAILABLE', 'The AI engine is not running');
+    const dest = await deps.pickReportDestination(defaultName);
+    if (!dest) return { ok: true, data: null };
+    return callEngine(engine, channel, 'reports.export', { recordingId, destPath: dest }, contract.response, log);
   }
   if (channel === 'projects:restore' && deps?.pickBackupFile) {
     if (engine.status().state !== 'ready') return fail('ENGINE_UNAVAILABLE', 'The AI engine is not running');

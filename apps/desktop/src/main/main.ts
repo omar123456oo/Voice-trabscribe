@@ -5,7 +5,7 @@ import { app, BrowserWindow, ipcMain, Menu, protocol, session } from 'electron';
 import log from 'electron-log/main';
 import type { EngineStatusDto } from '@ovi/shared-contracts';
 import { EngineProcess, resolveEnginePaths, resolveFfmpegDir } from './engine/engine-process';
-import { pickAudioFiles, pickBackupDestination, pickBackupFile, pickModelPackage } from './dialogs';
+import { pickAudioFiles, pickBackupDestination, pickBackupFile, pickModelPackage, pickReportDestination } from './dialogs';
 import { engineEventForwarder, registerIpc } from './ipc/register-ipc';
 import { createMediaHandler, MEDIA_SCHEME, type MediaVariant } from './media-protocol';
 import { PathTokenStore } from './path-tokens';
@@ -148,6 +148,7 @@ app.whenReady().then(async () => {
     pickFiles: () => pickAudioFiles(mainWindow),
     tokens: new PathTokenStore(),
     pickBackupDestination: (name) => pickBackupDestination(mainWindow, name),
+    pickReportDestination: (name) => pickReportDestination(mainWindow, name),
     pickBackupFile: () => pickBackupFile(mainWindow),
     pickModelPackage: () => pickModelPackage(mainWindow),
   });

@@ -26,6 +26,24 @@
   ));
 }
 
+html[data-theme='dark'] {
+  --ovi-bg: #12181f;
+  --ovi-surface: #1a222b;
+  --ovi-ink: #e3e8ed;
+  --ovi-muted: #9aa5b1;
+  --ovi-line: #2c3743;
+  --ovi-line-strong: #46525f;
+  --ovi-rail: #0d1318;
+  --ovi-rail-ink: #b8c3cd;
+  --ovi-rail-hover: #1e2a35;
+  --ovi-signal: #f0b429;
+  --ovi-signal-ink: #f0b429;
+  --ovi-ok: #5cbf8f;
+  --ovi-error: #f2817a;
+  --ovi-error-wash: #3a1f1f;
+  color-scheme: dark;
+}
+
 html[lang='ar'] { --ovi-font: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif; }
 
 * { box-sizing: border-box; }
