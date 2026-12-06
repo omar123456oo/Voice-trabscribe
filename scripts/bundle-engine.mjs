@@ -79,7 +79,7 @@ const python = win ? join(out, 'engine', 'python', 'python.exe') : join(out, 'en
 // 2. Locked runtime dependencies
 const req = join(cache, 'requirements.txt');
 run('uv', ['export', '--frozen', '--no-dev', '--no-hashes', '--no-emit-project', '-o', req], engineSrc);
-run('uv', ['pip', 'install', '--python', python, '--no-cache', '-r', req], engineSrc);
+run('uv', ['pip', 'install', '--python', python, '-r', req], engineSrc);
 
 // 3. Engine source
 cpSync(join(engineSrc, 'app'), join(out, 'engine', 'app'), {

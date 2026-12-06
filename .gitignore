@@ -33,3 +33,4 @@ storage/**
 .env
 apps/desktop/out-tsc/
 vendor/
+*.AppImage

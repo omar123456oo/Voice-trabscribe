@@ -3,6 +3,8 @@
 # build the Windows installer on Windows, the Linux packages on Linux.
 appId: com.ovi.voiceintelligence
 productName: Offline Voice Intelligence
+electronVersion: 45.6.1
+executableName: offline-voice-intelligence
 copyright: Copyright © 2026
 directories:
   output: release
@@ -25,7 +27,8 @@ extraResources:
   - from: build/licences
     to: licences
 linux:
-  target: [AppImage, deb]
+  executableName: offline-voice-intelligence
+  target: [AppImage]
   category: AudioVideo
   maintainer: Offline Voice Intelligence
 win:
