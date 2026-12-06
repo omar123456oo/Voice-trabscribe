@@ -187,12 +187,27 @@ def test_enhance_handler_maps_denoiser_value_error_to_model_package_invalid(env)
     assert e.value.code == "MODEL_PACKAGE_INVALID"
 
 
+def test_enhance_handler_maps_denoiser_runtime_error_to_model_package_invalid(env):
+    ctx, recording_id, project_id = env
+
+    def boom(pcm, sample_rate, intensity, model_dir):
+        raise RuntimeError("DeepFilterNet inference failed")
+
+    handler = make_enhance_handler(boom)
+    with pytest.raises(EngineError) as e:
+        handler(ctx)
+    assert e.value.code == "MODEL_PACKAGE_INVALID"
+
+
 def test_enhance_handler_leaves_no_partial_file_on_encode_failure(env, monkeypatch):
     ctx, recording_id, project_id = env
 
     from app.enhancement import handlers as enhancement_handlers
 
     def boom_encode(pcm, sample_rate, dest_path):
+        # Mirror encode_pcm's own contract of creating its parent dir (the handler no longer does
+        # this redundantly -- see ffmpeg.py's encode_pcm).
+        Path(dest_path).parent.mkdir(parents=True, exist_ok=True)
         Path(dest_path).write_bytes(b"partial")
         raise EngineError("FFMPEG_TIMEOUT", "boom")
 
