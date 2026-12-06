@@ -13,7 +13,9 @@
     "e2e": "playwright test",
     "build:renderer": "ng build",
     "test:main": "vitest run",
-    "test:renderer": "ng test --watch=false"
+    "test:renderer": "ng test --watch=false",
+    "dist": "npm run build && electron-builder --config electron-builder.yml",
+    "bundle:engine": "node ../../scripts/bundle-engine.mjs"
   },
   "dependencies": {
     "@angular/cdk": "~20.2.0",
@@ -40,6 +42,7 @@
     "@playwright/test": "^1.55.0",
     "@types/node": "^22.0.0",
     "electron": "^45.0.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0",
     "jsdom": "^26.1.0",
     "typescript": "~5.9.0",

@@ -46,3 +46,18 @@ npm run e2e              # end-to-end tests (builds required first)
 - [docs/ipc-spec.md](docs/ipc-spec.md): IPC channels and engine methods
 - [docs/adr/](docs/adr/): architecture decision records
 - [docs/third-party-licences.md](docs/third-party-licences.md): dependency licences
+
+## Documents
+
+1. [README.md](README.md) — overview
+2. [INSTALLATION.md](INSTALLATION.md) — install, models, building installers
+3. [USER_GUIDE.md](USER_GUIDE.md) — how to use the app
+4. [ARCHITECTURE.md](ARCHITECTURE.md) — components and data flow
+5. [DATABASE_DESIGN.md](DATABASE_DESIGN.md) — schema
+6. [docs/ipc-spec.md](docs/ipc-spec.md) — IPC and engine RPC contract
+7. [SECURITY.md](SECURITY.md) — security controls and review
+8. [docs/model-package-format.md](docs/model-package-format.md) — offline model packages
+9. [docs/third-party-licences.md](docs/third-party-licences.md) — licences
+10. [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md) — developer setup and tests
+11. [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) — status, limitations, test results
+12. [docs/offline-verification.md](docs/offline-verification.md) — offline acceptance checklist

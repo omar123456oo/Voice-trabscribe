@@ -1,10 +1,21 @@
 # Development Status
 
-**Current phase:** Phase 3 — Transcription: **complete on Linux** (Windows verification pending a Windows machine; not yet merged to `main`).
+**Current phase:** Phases 4–7 code complete on branches `phase-4-speakers` → `phase-5-topics` → `phase-7-production` (stacked, not merged). Untested since Phase 4 Task 5 by owner request; installers not yet built.
 **Next phase:** Phase 4 — Pilot / GCI classification.
 **Last updated:** 2026-12-05
 
 ## Completed features
+
+### Phase 7 — Production (branch `phase-7-production`, 2026-12-06, partial)
+
+- Installer config: `apps/desktop/electron-builder.yml` (Linux AppImage + deb, Windows NSIS), `npm run dist -w apps/desktop`.
+- `scripts/bundle-engine.mjs`: relocatable CPython 3.12 (python-build-standalone, SHA-256 verified) + locked engine
+  dependencies + engine source + FFmpeg + licence notices into `apps/desktop/build/`, with a smoke import.
+- Documents: INSTALLATION.md, USER_GUIDE.md, docs/model-package-format.md, docs/offline-verification.md,
+  Phase 7 notes in SECURITY.md, documents index in README.md.
+- **Not done:** installers not yet built or run; Windows build needs a Windows machine (roadmap §6 item 2);
+  no code signing; offline verification checklist, performance benchmarks and recovery tests not executed
+  (owner asked to skip testing).
 
 ### Phase 6 — Reports A/B/C (branch `phase-5-topics`, 2026-12-06)
 

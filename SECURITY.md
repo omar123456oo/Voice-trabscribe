@@ -60,3 +60,17 @@
 ## 8. Reporting
 
 Report security issues to the project owner directly. Do not open public issues for vulnerabilities.
+
+## Phase 7 security review notes (2026-12-06)
+
+- New engine inputs since Phase 3 (speakers, roles, topics, reports) validate every RPC parameter: ids length-limited,
+  enums checked, free text length-limited; renderer requests are also zod-validated in the main process.
+- Report export writes only to a path chosen in the native save dialog; the engine requires an absolute `.pdf`
+  path in an existing writable folder and writes through a temporary file + rename.
+- The LLM (llama.cpp) runs in-process with a local GGUF file only; it has no tool use and no network access.
+  Its output is treated as untrusted text: parsed as JSON, citations checked against the topic's own segment ids,
+  uncited statements dropped.
+- Speaker diarization runs in a separate spawned process because sherpa-onnx can hard-exit on a bad model.
+- Model packages are hash-verified before copy; names/kinds are restricted to safe path segments.
+- The installer bundles its own Python runtime and FFmpeg; nothing is downloaded at run time.
+- Open items: code signing for the Windows installer; full checklist in `docs/offline-verification.md` not yet run.

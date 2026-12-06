@@ -1,0 +1,38 @@
+# Installer configuration. Run `npm run dist -w apps/desktop` AFTER `node scripts/bundle-engine.mjs`
+# on the SAME operating system as the target (native Python wheels cannot be cross-built):
+# build the Windows installer on Windows, the Linux packages on Linux.
+appId: com.ovi.voiceintelligence
+productName: Offline Voice Intelligence
+copyright: Copyright © 2026
+directories:
+  output: release
+  buildResources: build-resources
+# main + preload are bundled by esbuild and the renderer by Angular: no node_modules are shipped.
+files:
+  - dist/main/**
+  - dist/preload/**
+  - dist/renderer/**
+  - package.json
+  - "!**/*.map"
+npmRebuild: false
+asar: true
+extraResources:
+  - from: build/engine
+    to: engine
+    filter: ["**/*", "!**/__pycache__/**", "!**/*.pyc"]
+  - from: build/ffmpeg
+    to: ffmpeg
+  - from: build/licences
+    to: licences
+linux:
+  target: [AppImage, deb]
+  category: AudioVideo
+  maintainer: Offline Voice Intelligence
+win:
+  target: [nsis]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+publish: null
