@@ -1,0 +1,68 @@
+<header class="page-head">
+  <div>
+    <h1>{{ i18n.t('reports.title') }}</h1>
+    <p class="lead">{{ i18n.t('reports.lead') }}</p>
+  </div>
+</header>
+
+@if (projects()?.length === 0) {
+  <ovi-state-message icon="folder_off" [text]="i18n.t('reports.noProjects')" data-testid="reports-no-projects" />
+} @else {
+  <section class="panel toolbar">
+    <label class="field">
+      <span class="field__label">{{ i18n.t('recording.project') }}</span>
+      <select class="text-input" [value]="projectId()" (change)="selectProject($any($event.target).value)"
+        [disabled]="!projects()?.length" data-testid="reports-project">
+        @for (p of projects() ?? []; track p.id) {
+          <option [value]="p.id" [selected]="p.id === projectId()">{{ p.name }}</option>
+        }
+      </select>
+    </label>
+  </section>
+}
+
+@if (error()) {
+  <ovi-state-message icon="error" tone="error" [text]="error()" data-testid="reports-error">
+    <button type="button" class="btn btn--quiet" (click)="load()">{{ i18n.t('engine.retry') }}</button>
+  </ovi-state-message>
+}
+
+@if (saved(); as s) {
+  <ovi-state-message icon="task_alt" [text]="i18n.t('reports.saved', { size: formatBytes(s.sizeBytes, locale()) })"
+    data-testid="reports-saved" />
+}
+
+@let list = recordings();
+@if (list && list.length === 0) {
+  <ovi-state-message icon="audio_file" [text]="i18n.t('reports.noRecordings')" data-testid="reports-no-recordings" />
+} @else if (list) {
+  <section class="panel">
+    <table class="data-table" data-testid="reports-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('audio.file') }}</th>
+          <th>{{ i18n.t('audio.duration') }}</th>
+          <th>{{ i18n.t('reports.created') }}</th>
+          <th><span class="visually-hidden">{{ i18n.t('jobs.actions') }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of list; track r.id) {
+          <tr>
+            <td class="name">{{ r.fileName }}</td>
+            <td class="num">{{ r.durationMs === null ? '—' : formatDuration(r.durationMs) }}</td>
+            <td class="num">{{ formatDate(r.createdAt, locale()) }}</td>
+            <td class="row-actions">
+              <button type="button" class="btn btn--primary" (click)="exportPdf(r)"
+                [disabled]="exporting() !== null || engine.status().state !== 'ready'" [attr.data-testid]="'export-' + r.id">
+                <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>
+                {{ exporting() === r.id ? i18n.t('reports.exporting') : i18n.t('reports.export') }}
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+  <p class="hint">{{ i18n.t('reports.hint') }}</p>
+}

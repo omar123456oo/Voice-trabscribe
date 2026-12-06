@@ -6,6 +6,7 @@ import { ProjectDetailComponent } from './modules/projects/project-detail/projec
 import { ProjectListComponent } from './modules/projects/project-list/project-list.component';
 import { DashboardComponent } from './modules/dashboard/dashboard.component';
 import { ModelManagerComponent } from './modules/models/model-manager.component';
+import { ReportsComponent } from './modules/reports/reports.component';
 import { PlannedScreenComponent } from './modules/placeholder/planned-screen.component';
 
 export interface NavItem {
@@ -43,7 +44,7 @@ export const routes: Routes = [
   { path: 'transcription', component: ModelManagerComponent },
   planned('speakers', 'nav.speakers', 4),
   planned('topics', 'nav.topics', 5),
-  planned('reports', 'nav.reports', 6),
+  { path: 'reports', component: ReportsComponent },
   planned('settings', 'nav.settings', 3),
   { path: '**', redirectTo: '' },
 ];
