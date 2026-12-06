@@ -68,7 +68,7 @@ export class ReportsComponent {
     if (this.exporting()) return;
     const project = this.projects()?.find((p) => p.id === r.projectId);
     const base = r.fileName.replace(/\.[^.]+$/, '');
-    const defaultName = `${project ? `${project.name} - ` : ''}${base}.pdf`.slice(0, 400);
+    const defaultName = `${project ? `${project.name} - ` : ''}${base}`.slice(0, 400);
     this.exporting.set(r.id);
     this.error.set('');
     this.saved.set(null);

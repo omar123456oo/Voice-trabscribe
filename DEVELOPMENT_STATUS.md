@@ -6,6 +6,12 @@
 
 ## Completed features
 
+### Reports (PDF export) and Settings — branch `reports-settings` (2026-12-06)
+
+- **PDF report** (`reports.export` RPC, `reports:export` channel, Reports screen): pick a project, then Export PDF on any recording. A native save dialog chooses the file; cancelling writes nothing. The PDF holds project name, recording file name, date, duration, then every transcript sentence as `[mm:ss] Speaker: text` (edited text wins over original; display names win over `Speaker N`; `Unknown` before speaker detection). Not-yet-transcribed recordings export a PDF stating "No transcript available yet." Mixed Arabic/English text renders correctly (Noto Sans + Noto Naskh Arabic fallback, reshaped + bidi). Export is read-only and fully offline.
+- **Settings screen**: interface language (English / العربية) and appearance (Light / Dark / Match system). Both apply immediately and persist across restarts. Dark palette overrides the `--ovi-*` variables.
+- Full flow now works offline: import any audio/video file (FFmpeg decodes the container) → transcribe with an installed Whisper model, language auto-detected → export PDF.
+
 ### Phase 3 — Transcription
 
 | Area | What works |
@@ -108,3 +114,7 @@ End-to-end coverage added in Phase 2: import of WAV / MP3 / M4A / FLAC with exac
 
 1. Owner review of Phase 3 (`npm run dev`: install a small model, import or record audio, transcribe it, edit a segment).
 2. `phase-1-foundation` and `phase-2-audio` are merged into `main`; `phase-3-transcription` is not yet merged. Still open: a Windows machine for Windows verification; the real Pilot / GCI rules (a test-demo placeholder will stand in for Phase 4 until then); Task 11's WER/CER evaluation on real owner-supplied audio.
+
+### Reports/Settings test note (2026-12-06)
+
+Unit: engine 195 passed; desktop main 66, renderer 64 passed. E2E: `reports.spec.ts`, `settings.spec.ts`, `launch.spec.ts` pass when run alone. In one full-suite run `reports.spec.ts` and `recording.spec.ts` (crash recovery) failed; not investigated (testing stopped at the owner's request). Fresh-reviewer branch review still pending.
