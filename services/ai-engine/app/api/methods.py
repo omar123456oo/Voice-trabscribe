@@ -22,6 +22,7 @@ from app.database.repositories.recordings import RecordingsRepo, recording_to_dt
 from app.database.repositories.speakers import SpeakersRepo, speaker_to_dto
 from app.database.repositories.transcripts import TranscriptsRepo, segment_to_dto
 from app.diarization.handlers import already_diarized
+from app.diarization.roles import RolesRepo, assignment_to_dto
 from app.model_registry import catalog
 from app.model_registry.install import install_from_directory
 from app.processing.jobs import JobManager
@@ -292,6 +293,30 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
         with session_scope(ctx.db) as s:
             return speaker_to_dto(SpeakersRepo(s).split(speaker_id, segment_ids))
 
+    def speaker_roles_list(p: dict) -> list[dict]:
+        rid = _required_str(p, "recordingId", 36)
+        with session_scope(ctx.db) as s:
+            return [assignment_to_dto(a) for a in RolesRepo(s).list_for_recording(rid)]
+
+    def speaker_roles_suggest(p: dict) -> list[dict]:
+        rid = _required_str(p, "recordingId", 36)
+        with session_scope(ctx.db) as s:
+            RecordingsRepo(s).get(rid)  # raises NOT_FOUND
+            return [assignment_to_dto(a) for a in RolesRepo(s).suggest(rid)]
+
+    def speaker_roles_confirm(p: dict) -> dict:
+        with session_scope(ctx.db) as s:
+            return assignment_to_dto(RolesRepo(s).confirm(_required_str(p, "assignmentId", 36)))
+
+    def speaker_roles_set(p: dict) -> dict:
+        speaker_id = _required_str(p, "speakerId", 36)
+        role = _required_str(p, "role", 16)
+        custom = p.get("customRole")
+        if custom is not None and (not isinstance(custom, str) or len(custom) > 64):
+            raise InvalidParams("customRole must be a string of at most 64 characters, or null")
+        with session_scope(ctx.db) as s:
+            return assignment_to_dto(RolesRepo(s).set_by_user(speaker_id, role, custom))
+
     def reports_export(p: dict) -> dict:
         rid = _required_str(p, "recordingId", 36)
         dest = _required_str(p, "destPath", 4096)
@@ -401,3 +426,7 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     server.register("speakers.merge", speakers_merge)
     server.register("speakers.reassignSegment", speakers_reassign_segment)
     server.register("speakers.split", speakers_split)
+    server.register("speakerRoles.list", speaker_roles_list)
+    server.register("speakerRoles.suggest", speaker_roles_suggest)
+    server.register("speakerRoles.confirm", speaker_roles_confirm)
+    server.register("speakerRoles.set", speaker_roles_set)
