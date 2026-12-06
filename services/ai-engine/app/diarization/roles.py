@@ -60,7 +60,8 @@ def suggest_roles(
     for seg in segments:
         if seg.recording_id != recording_id or seg.speaker_id is None or seg.speaker_id in confirmed:
             continue
-        texts.setdefault(seg.speaker_id, []).append(seg.edited_text if seg.edited_text is not None else seg.original_text)
+        text = seg.edited_text if seg.edited_text is not None else seg.original_text
+        texts.setdefault(seg.speaker_id, []).append(text)
 
     out: list[dict] = []
     for speaker_id, parts in texts.items():
