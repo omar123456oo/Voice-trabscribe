@@ -100,3 +100,15 @@ def test_is_arabic_detects_any_character_in_the_arabic_unicode_block():
     assert _is_arabic("hello مرحبا") is True
     assert _is_arabic("") is False
     assert _is_arabic("123 !@#") is False
+
+
+def test_build_pdf_mixed_script_segment_and_arabic_names_lose_no_glyphs(caplog):
+    meta = ReportMeta("مشروع الطيران", "tower.wav", "2026-12-01T10:00:00Z", 5000)
+    segments = [
+        ReportSegment(start_ms=0, text="Roger يا كابتن، over", speaker_label="الكابتن"),
+        ReportSegment(start_ms=4000, text="Copy that.", speaker_label="Speaker 2"),
+    ]
+    with caplog.at_level("WARNING", logger="fpdf.output"):
+        pdf_bytes = build_pdf(meta, segments)
+    assert pdf_bytes.startswith(b"%PDF-")
+    assert "missing the following glyphs" not in caplog.text

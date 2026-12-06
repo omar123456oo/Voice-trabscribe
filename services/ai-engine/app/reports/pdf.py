@@ -29,13 +29,13 @@ Per-segment script detection checks for any character in the Arabic Unicode
 block (U+0600-U+06FF) rather than trusting a `language` field, since segments
 can be "auto"-detected or null.
 
-Font: bundled `fonts/NotoNaskhArabic-Regular.ttf` (Google Noto Naskh Arabic,
-SIL Open Font License 1.1 -- see `fonts/NotoNaskhArabic-Regular.LICENSE.txt`
-for the exact upstream copyright/license text). That font covers Arabic
-script but not Latin letters, so Latin/ASCII text (timestamps, speaker
-labels, English segments) is rendered with fpdf2's built-in Helvetica core
-font instead; the two are mixed within a line via back-to-back `write()`
-calls.
+Fonts: bundled Google Noto Sans (Latin, regular + bold) and Noto Naskh Arabic,
+all SIL Open Font License 1.1 (licence texts in `fonts/`). Noto Sans is the main
+font and Noto Naskh Arabic is registered as an fpdf2 fallback font, so every
+glyph -- including Latin and Arabic mixed inside one segment, an Arabic project
+name, or an Arabic speaker name -- is drawn from whichever font has it. Any
+string containing Arabic (header values, labels, segment text) goes through the
+reshape-then-bidi pipeline before rendering.
 """
 
 from __future__ import annotations
@@ -51,7 +51,8 @@ from fpdf import FPDF
 _FONT_DIR = Path(__file__).resolve().parent / "fonts"
 _ARABIC_FONT_PATH = _FONT_DIR / "NotoNaskhArabic-Regular.ttf"
 _ARABIC_FONT_FAMILY = "NotoNaskhArabic"
-_LATIN_FONT_FAMILY = "helvetica"
+_LATIN_FONT_FAMILY = "NotoSans"
+_LATIN_FONT_PATHS = {"": _FONT_DIR / "NotoSans-Regular.ttf", "B": _FONT_DIR / "NotoSans-Bold.ttf"}
 
 _ARABIC_BLOCK_START = "؀"
 _ARABIC_BLOCK_END = "ۿ"
@@ -119,23 +120,20 @@ def _format_created_at(created_at: str) -> str:
     return dt.strftime("%Y-%m-%d %H:%M:%S UTC")
 
 
-def _register_arabic_font(pdf: FPDF) -> None:
+def _shape(text: str) -> str:
+    """Reshape + bidi-reorder `text` if it contains any Arabic; otherwise return it unchanged."""
+    return _prepare_arabic_text(text) if _is_arabic(text) else text
+
+
+def _register_fonts(pdf: FPDF) -> None:
+    for style, path in _LATIN_FONT_PATHS.items():
+        pdf.add_font(_LATIN_FONT_FAMILY, style=style, fname=str(path))
     pdf.add_font(_ARABIC_FONT_FAMILY, style="", fname=str(_ARABIC_FONT_PATH))
+    pdf.set_fallback_fonts([_ARABIC_FONT_FAMILY], exact_match=False)
 
 
-def _write_mixed_script_line(pdf: FPDF, prefix: str, body: str, size: int = 11) -> None:
-    """Write `prefix` (always Latin/ASCII) then `body` (Arabic- or Latin-rendered) on one line."""
-    pdf.set_font(_LATIN_FONT_FAMILY, size=size)
-    pdf.write(_LINE_HEIGHT_MM, prefix)
-
-    if _is_arabic(body):
-        pdf.set_font(_ARABIC_FONT_FAMILY, size=size)
-        pdf.write(_LINE_HEIGHT_MM, _prepare_arabic_text(body))
-    else:
-        pdf.set_font(_LATIN_FONT_FAMILY, size=size)
-        pdf.write(_LINE_HEIGHT_MM, body)
-
-    pdf.ln(_LINE_HEIGHT_MM)
+def _line(pdf: FPDF, text: str, height: float = _LINE_HEIGHT_MM) -> None:
+    pdf.multi_cell(0, height, _shape(text), new_x="LMARGIN", new_y="NEXT")
 
 
 def build_pdf(meta: ReportMeta, segments: list[ReportSegment]) -> bytes:
@@ -147,31 +145,29 @@ def build_pdf(meta: ReportMeta, segments: list[ReportSegment]) -> bytes:
     """
     pdf = FPDF(orientation="P", unit="mm", format="A4")
     pdf.set_auto_page_break(auto=True, margin=15)
-    _register_arabic_font(pdf)
+    _register_fonts(pdf)
     pdf.add_page()
 
-    # Header block.
     pdf.set_font(_LATIN_FONT_FAMILY, style="B", size=16)
-    pdf.cell(0, 10, "Transcript Report", new_x="LMARGIN", new_y="NEXT")
+    _line(pdf, "Transcript Report", 10)
 
     pdf.set_font(_LATIN_FONT_FAMILY, size=11)
-    pdf.cell(0, 7, f"Project: {meta.project_name}", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 7, f"Recording: {meta.recording_file_name}", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 7, f"Created: {_format_created_at(meta.created_at)}", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 7, f"Duration: {format_duration(meta.duration_ms)}", new_x="LMARGIN", new_y="NEXT")
+    _line(pdf, f"Project: {meta.project_name}")
+    _line(pdf, f"Recording: {meta.recording_file_name}")
+    _line(pdf, f"Created: {_format_created_at(meta.created_at)}")
+    _line(pdf, f"Duration: {format_duration(meta.duration_ms)}")
     pdf.ln(4)
 
     if not segments:
-        pdf.set_font(_LATIN_FONT_FAMILY, style="I", size=11)
-        pdf.cell(0, 7, "No transcript available yet.", new_x="LMARGIN", new_y="NEXT")
+        _line(pdf, "No transcript available yet.")
         return bytes(pdf.output())
 
     pdf.set_font(_LATIN_FONT_FAMILY, style="B", size=12)
-    pdf.cell(0, 8, "Transcript", new_x="LMARGIN", new_y="NEXT")
+    _line(pdf, "Transcript", 8)
     pdf.ln(1)
 
+    pdf.set_font(_LATIN_FONT_FAMILY, size=11)
     for segment in segments:
-        prefix = f"[{format_timestamp(segment.start_ms)}] {segment.speaker_label}: "
-        _write_mixed_script_line(pdf, prefix, segment.text)
+        _line(pdf, f"[{format_timestamp(segment.start_ms)}] {segment.speaker_label}: {segment.text}")
 
     return bytes(pdf.output())
