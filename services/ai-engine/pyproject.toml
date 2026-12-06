@@ -9,11 +9,13 @@ dependencies = [
     "psutil>=6,<8",
     "faster-whisper>=1.2.1",
     "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
 ]
 
 [dependency-groups]
 dev = [
     "jiwer>=4.0.0",
+    "onnx>=1.23.2",
     "pytest>=8",
     "ruff>=0.6",
 ]
