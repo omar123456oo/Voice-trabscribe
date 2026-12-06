@@ -6,6 +6,8 @@ from typing import Any
 
 from sqlalchemy import Engine
 
+from app.enhancement import denoiser
+from app.enhancement import handlers as enhancement_handlers
 from app.processing import handlers
 from app.processing.jobs import JobManager, Notify
 from app.projects import archive
@@ -20,6 +22,7 @@ def build_job_manager(
     whisper_factory: Callable[[Path, str], Any] = lambda model_dir, compute_type: WhisperEngine(
         model_dir, compute_type
     ),
+    enhance_fn: enhancement_handlers.EnhanceFn = denoiser.enhance,
 ) -> JobManager:
     return JobManager(
         db,
@@ -30,11 +33,13 @@ def build_job_manager(
             "export_project": archive.export_project,
             "restore_project": archive.restore_project,
             "transcribe": transcription_handlers.make_transcribe_handler(whisper_factory),
+            "enhance": enhancement_handlers.make_enhance_handler(enhance_fn),
         },
         cleanups={
             "import_audio": lambda ctx, job: handlers.cleanup_import(ctx, job.recording_id),
             "export_project": archive.cleanup_export,
             "restore_project": archive.cleanup_restore,
             "transcribe": lambda ctx, job: transcription_handlers.cleanup_transcribe(ctx, job.recording_id, job.id),
+            "enhance": lambda ctx, job: enhancement_handlers.cleanup_enhance(ctx, job.recording_id),
         },
     )

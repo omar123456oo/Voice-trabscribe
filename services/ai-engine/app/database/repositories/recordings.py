@@ -25,6 +25,7 @@ def recording_to_dto(r: Recording) -> dict:
         "status": r.status,
         "note": r.note,
         "createdAt": r.created_at,
+        "hasEnhancedAudio": r.enhanced_path is not None,
     }
 
 
@@ -46,6 +47,8 @@ class RecordingsRepo:
         r = self.get(recording_id)
         if variant == "original":
             p = storage.resolve_inside(data_dir, r.original_path)
+        elif variant == "enhanced":
+            p = storage.resolve_inside(data_dir, r.enhanced_path) if r.enhanced_path else None
         elif variant == "peaks":
             p = storage.peaks_path(data_dir, r.project_id, r.id)
             p = p if p.resolve().is_relative_to(storage.projects_root(data_dir).resolve()) else None
@@ -54,3 +57,6 @@ class RecordingsRepo:
         if p is None or not p.is_file():
             raise EngineError("NOT_FOUND", "Recording file not found")
         return str(p)
+
+    def set_enhanced_path(self, recording_id: str, rel_path: str) -> None:
+        self.get(recording_id).enhanced_path = rel_path

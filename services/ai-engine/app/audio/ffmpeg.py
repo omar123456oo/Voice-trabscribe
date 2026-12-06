@@ -11,7 +11,11 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+
 from app.core.errors import EngineError
+
+ENCODE_TIMEOUT = 600
 
 EXE = ".exe" if sys.platform == "win32" else ""
 
@@ -77,14 +81,58 @@ def run_ffmpeg(args: list[str], timeout: float = 600) -> subprocess.CompletedPro
     return _run(require().ffmpeg, args, timeout)
 
 
-def popen_ffmpeg(args: list[str]) -> subprocess.Popen:
-    """Start ffmpeg for streaming output (stdout=PIPE)."""
+def popen_ffmpeg(args: list[str], *, input_pipe: bool = False) -> subprocess.Popen:
+    """Start ffmpeg for streaming output (stdout=PIPE). With `input_pipe=True`, stdin is piped too."""
     return subprocess.Popen(
         [require().ffmpeg, "-hide_banner", "-loglevel", "error", *args],
-        stdin=subprocess.DEVNULL,
+        stdin=subprocess.PIPE if input_pipe else subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
+
+
+def encode_pcm(pcm: np.ndarray, sample_rate: int, dest_path: Path) -> None:
+    """Pipe mono f32le PCM into FFmpeg via stdin, writing a 16-bit PCM WAV at `dest_path`.
+
+    Raises EngineError("CORRUPT_FILE", ...) if FFmpeg exits non-zero.
+    Raises EngineError("FFMPEG_MISSING", ...) (from `popen_ffmpeg`) if FFmpeg itself is unavailable.
+    Raises EngineError("FFMPEG_TIMEOUT", ...) if FFmpeg does not finish within ENCODE_TIMEOUT seconds.
+    """
+    dest_path = Path(dest_path)
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    pcm_bytes = np.ascontiguousarray(pcm, dtype=np.float32).tobytes()
+    proc = popen_ffmpeg(
+        [
+            "-f",
+            "f32le",
+            "-ar",
+            str(sample_rate),
+            "-ac",
+            "1",
+            "-i",
+            "-",
+            "-c:a",
+            "pcm_s16le",
+            "-f",
+            "wav",
+            "-y",
+            str(dest_path),
+        ],
+        input_pipe=True,
+    )
+    try:
+        _, stderr = proc.communicate(input=pcm_bytes, timeout=ENCODE_TIMEOUT)
+    except subprocess.TimeoutExpired as e:
+        proc.kill()
+        proc.wait()
+        raise EngineError("FFMPEG_TIMEOUT", f"FFmpeg did not finish within {ENCODE_TIMEOUT:.0f} s") from e
+    except Exception:
+        proc.kill()
+        proc.wait()
+        raise
+    if proc.returncode != 0:
+        detail = stderr.decode("utf-8", "replace").strip().splitlines()[-1] if stderr else "no output"
+        raise EngineError("CORRUPT_FILE", f"The enhanced audio could not be encoded: {detail}")
 
 
 def version() -> str:

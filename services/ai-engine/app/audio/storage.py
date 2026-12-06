@@ -41,6 +41,10 @@ def peaks_path(data_dir: Path, project_id: str, recording_id: str) -> Path:
     return project_dir(data_dir, project_id) / "audio" / "derived" / f"{_check_id(recording_id)}.peaks.json"
 
 
+def enhanced_rel_path(project_id: str, recording_id: str) -> str:
+    return f"projects/{_check_id(project_id)}/audio/derived/{_check_id(recording_id)}.enhanced.wav"
+
+
 def resolve_inside(data_dir: Path, rel: str) -> Path | None:
     """Resolve a stored relative path; None if it would leave <data_dir>/projects."""
     root = projects_root(data_dir).resolve()

@@ -71,6 +71,11 @@ class ModelRegistryRepo:
     def find_by_path(self, path: str) -> ModelRegistryEntry | None:
         return self.s.scalar(select(ModelRegistryEntry).where(ModelRegistryEntry.path == path))
 
+    def find_by_kind_and_name(self, kind: str, name: str) -> ModelRegistryEntry | None:
+        return self.s.scalar(
+            select(ModelRegistryEntry).where(ModelRegistryEntry.kind == kind, ModelRegistryEntry.name == name)
+        )
+
     def delete(self, model_id: str, data_dir: Path) -> None:
         """Delete the row, then its installed directory and (if left empty) its kind folder.
 

@@ -217,6 +217,21 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
             recording_id=recording_id,
         )
 
+    def audio_enhance(p: dict) -> dict:
+        recording_id = _required_str(p, "recordingId", 36)
+        intensity = _required_str(p, "intensity", 16)
+        if intensity not in ("low", "medium", "high"):
+            raise InvalidParams("intensity must be one of low, medium, high")
+        with session_scope(ctx.db) as s:
+            recording = RecordingsRepo(s).get(recording_id)  # raises NOT_FOUND
+            project_id = recording.project_id
+        return ctx.jobs.submit(
+            "enhance",
+            project_id,
+            {"recordingId": recording_id, "intensity": intensity},
+            recording_id=recording_id,
+        )
+
     def transcripts_list(p: dict) -> list[dict]:
         rid = _required_str(p, "recordingId", 36)
         with session_scope(ctx.db) as s:
@@ -310,6 +325,7 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     server.register("models.remove", models_remove)
     server.register("models.recommended", models_recommended)
     server.register("transcription.start", transcription_start)
+    server.register("audio.enhance", audio_enhance)
     server.register("transcripts.list", transcripts_list)
     server.register("transcripts.updateSegment", transcripts_update_segment)
     server.register("transcripts.resetSegment", transcripts_reset_segment)
