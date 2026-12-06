@@ -18,6 +18,29 @@
         }
       </select>
     </label>
+    <label class="field field--narrow">
+      <span class="field__label">{{ i18n.t('reports.type') }}</span>
+      <select class="text-input" (change)="reportType.set($any($event.target).value)" data-testid="report-type">
+        @for (t of types; track t) {
+          <option [value]="t" [selected]="t === reportType()">{{ i18n.t('reports.type.' + t) }}</option>
+        }
+      </select>
+    </label>
+    <label class="field field--narrow">
+      <span class="field__label">{{ i18n.t('reports.template') }}</span>
+      <select class="text-input" (change)="template.set($any($event.target).value)" data-testid="report-template">
+        @for (t of templates; track t) {
+          <option [value]="t" [selected]="t === template()">{{ i18n.t('reports.template.' + t) }}</option>
+        }
+      </select>
+    </label>
+    <label class="field field--narrow">
+      <span class="field__label">{{ i18n.t('reports.language') }}</span>
+      <select class="text-input" (change)="reportLang.set($any($event.target).value)" data-testid="report-language">
+        <option value="en" [selected]="(reportLang() ?? i18n.lang()) === 'en'">English</option>
+        <option value="ar" [selected]="(reportLang() ?? i18n.lang()) === 'ar'">العربية</option>
+      </select>
+    </label>
   </section>
 }
 

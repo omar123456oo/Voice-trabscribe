@@ -70,7 +70,15 @@ export const ipcContract = {
   'projects:restore': { request: empty, response: jobSchema.nullable() },
   /** Main shows a save dialog first; `null` when the user cancels it. */
   'reports:export': {
-    request: z.object({ recordingId: id, defaultName: z.string().max(400) }).strict(),
+    request: z
+      .object({
+        recordingId: id,
+        defaultName: z.string().max(400),
+        reportType: z.enum(['A', 'B', 'C']).optional(),
+        template: z.enum(['standard', 'compact', 'large']).optional(),
+        language: z.enum(['en', 'ar']).optional(),
+      })
+      .strict(),
     response: z.object({ sizeBytes: z.number().int().nonnegative() }).nullable(),
   },
   'audio:pick-files': { request: empty, response: z.array(audioCandidateSchema) },

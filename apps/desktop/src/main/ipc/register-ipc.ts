@@ -243,11 +243,22 @@ async function handle(
     return callEngine(engine, channel, 'projects.export', { projectId: id, destPath: dest }, jobSchema, log);
   }
   if (channel === 'reports:export' && deps?.pickReportDestination) {
-    const { recordingId, defaultName } = req.data as { recordingId: string; defaultName: string };
+    const { recordingId, defaultName, reportType, template, language } = req.data as {
+      recordingId: string;
+      defaultName: string;
+      reportType?: 'A' | 'B' | 'C';
+      template?: string;
+      language?: 'en' | 'ar';
+    };
     if (engine.status().state !== 'ready') return fail('ENGINE_UNAVAILABLE', 'The AI engine is not running');
     const dest = await deps.pickReportDestination(defaultName);
     if (!dest) return { ok: true, data: null };
-    return callEngine(engine, channel, 'reports.export', { recordingId, destPath: dest }, contract.response, log);
+    const options = {
+      ...(reportType ? { reportType } : {}),
+      ...(template ? { template } : {}),
+      ...(language ? { language } : {}),
+    };
+    return callEngine(engine, channel, 'reports.export', { recordingId, destPath: dest, ...options }, contract.response, log);
   }
   if (channel === 'projects:restore' && deps?.pickBackupFile) {
     if (engine.status().state !== 'ready') return fail('ENGINE_UNAVAILABLE', 'The AI engine is not running');

@@ -417,7 +417,14 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     def reports_export(p: dict) -> dict:
         rid = _required_str(p, "recordingId", 36)
         dest = _required_str(p, "destPath", 4096)
-        return export_report(ctx.db, rid, dest)
+        return export_report(
+            ctx.db,
+            rid,
+            dest,
+            report_type=p.get("reportType", "A"),
+            template=p.get("template", "standard"),
+            language=p.get("language", "en"),
+        )
 
     def transcripts_list(p: dict) -> list[dict]:
         rid = _required_str(p, "recordingId", 36)

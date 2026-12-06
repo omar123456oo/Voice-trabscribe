@@ -316,5 +316,14 @@
   "topics.replace.message": "إعادة التحليل تستبدل {topics} موضوعًا، منها {renamed} عنوانًا معدلًا و{edited} نسخة ملخص معدلة.",
   "topics.replace.confirm": "استبدال وتحليل",
   "jobs.type.analyze_topics": "تحليل الموضوعات",
-  "jobs.type.summarize_topic": "تلخيص موضوع"
+  "jobs.type.summarize_topic": "تلخيص موضوع",
+  "reports.type": "التقرير",
+  "reports.type.A": "A · النص الحرفي",
+  "reports.type.B": "B · ملخصات الموضوعات",
+  "reports.type.C": "C · شامل",
+  "reports.template": "التنسيق",
+  "reports.template.standard": "قياسي",
+  "reports.template.compact": "مضغوط",
+  "reports.template.large": "خط كبير",
+  "reports.language": "لغة التقرير"
 }

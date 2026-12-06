@@ -4,6 +4,7 @@ Read-only with respect to every table. Synchronous (no job): it only lays out te
 already exists, so it finishes in well under a second even for long recordings.
 """
 
+import json
 import os
 import uuid
 from pathlib import Path
@@ -12,10 +13,13 @@ from sqlalchemy import Engine, select
 
 from app.core.errors import EngineError
 from app.database.engine import session_scope
-from app.database.models import Speaker, TranscriptSegment
+from app.database.models import GeneratedReport, Speaker, SpeakerRoleAssignment, TranscriptSegment
 from app.database.repositories.projects import ProjectsRepo
 from app.database.repositories.recordings import RecordingsRepo
-from app.reports.pdf import ReportMeta, ReportSegment, build_pdf
+from app.diarization.roles import RolesRepo
+from app.reports.document import REPORT_TYPES, TEMPLATES, ReportSpeaker, ReportStatement, ReportTopic, build_report
+from app.reports.pdf import ReportMeta, ReportSegment
+from app.topics.repo import TopicsRepo
 
 UNKNOWN_SPEAKER = "Unknown"
 
@@ -45,7 +49,30 @@ def _speaker_labels(segments: list[TranscriptSegment], speakers: dict[str, Speak
     return labels
 
 
-def export_report(db: Engine, recording_id: str, dest_path: str) -> dict:
+_ROLE_NAMES = {"pilot": "Pilot", "gci": "GCI", "unknown": "Unknown"}
+
+
+def _current_roles(assignments: list[SpeakerRoleAssignment]) -> dict[str, SpeakerRoleAssignment]:
+    latest: dict[str, SpeakerRoleAssignment] = {}
+    for a in sorted(assignments, key=lambda a: a.created_at):
+        latest[a.speaker_id] = a
+    return latest
+
+
+def export_report(
+    db: Engine,
+    recording_id: str,
+    dest_path: str,
+    report_type: str = "A",
+    template: str = "standard",
+    language: str = "en",
+) -> dict:
+    if report_type not in REPORT_TYPES:
+        raise EngineError("INVALID_PARAMS", "reportType must be A, B or C")
+    if template not in TEMPLATES:
+        raise EngineError("INVALID_PARAMS", f"template must be one of {', '.join(TEMPLATES)}")
+    if language not in ("en", "ar"):
+        raise EngineError("INVALID_PARAMS", "language must be en or ar")
     dest = _check_destination(dest_path)
     with session_scope(db) as s:
         recording = RecordingsRepo(s).get(recording_id)
@@ -73,8 +100,53 @@ def export_report(db: Engine, recording_id: str, dest_path: str) -> dict:
             )
             for seg in segments
         ]
+        project_id = recording.project_id
 
-    data = build_pdf(meta, report_segments)
+        by_id = {seg.id: seg for seg in segments}
+        topics_repo = TopicsRepo(s)
+        report_topics = []
+        for t in topics_repo.for_recording(recording_id):
+            versions = topics_repo.summaries(t.id)
+            statements = []
+            if versions:
+                for st in json.loads(versions[-1].content_json).get("statements", []):
+                    cites = sorted(by_id[i].start_ms for i in st.get("segmentIds", []) if i in by_id)
+                    statements.append(ReportStatement(st.get("text", ""), cites))
+            report_topics.append(
+                ReportTopic(
+                    title=t.title_edited if t.title_edited is not None else t.title_original,
+                    start_ms=t.start_ms,
+                    end_ms=t.end_ms,
+                    statements=statements,
+                    ai_generated=bool(versions and versions[-1].is_ai_generated),
+                )
+            )
+
+        roles = _current_roles(RolesRepo(s).list_for_recording(recording_id))
+        report_speakers = []
+        for sid, label in labels.items():
+            own = [seg for seg in segments if seg.speaker_id == sid]
+            role = roles.get(sid)
+            role_name = None
+            if role is not None:
+                role_name = (
+                    role.custom_role
+                    if role.role == "other" and role.custom_role
+                    else _ROLE_NAMES.get(role.role, role.role)
+                )
+            report_speakers.append(
+                ReportSpeaker(
+                    name=label,
+                    role=role_name,
+                    role_confirmed=bool(role and role.is_confirmed),
+                    segment_count=len(own),
+                    speaking_ms=sum(max(0, seg.end_ms - seg.start_ms) for seg in own),
+                )
+            )
+
+    data = build_report(
+        meta, report_type, report_segments, report_topics, report_speakers, template=template, language=language
+    )
     tmp = dest.with_name(f".{dest.name}.tmp-{uuid.uuid4().hex}")
     try:
         tmp.write_bytes(data)
@@ -82,4 +154,6 @@ def export_report(db: Engine, recording_id: str, dest_path: str) -> dict:
     except OSError as e:
         tmp.unlink(missing_ok=True)
         raise EngineError("WRITE_FAILED", "Could not write the PDF file") from e
+    with session_scope(db) as s:
+        s.add(GeneratedReport(project_id=project_id, report_type=report_type, template=template, file_path=str(dest)))
     return {"sizeBytes": len(data)}

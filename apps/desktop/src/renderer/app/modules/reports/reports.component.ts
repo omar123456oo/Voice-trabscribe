@@ -27,6 +27,12 @@ export class ReportsComponent {
   /** Recording id currently being exported; one export at a time. */
   protected readonly exporting = signal<string | null>(null);
   protected readonly saved = signal<{ recordingId: string; sizeBytes: number } | null>(null);
+  protected readonly reportType = signal<'A' | 'B' | 'C'>('A');
+  protected readonly template = signal<'standard' | 'compact' | 'large'>('standard');
+  /** Report labels language; defaults to the interface language. */
+  protected readonly reportLang = signal<'en' | 'ar' | null>(null);
+  protected readonly types = ['A', 'B', 'C'] as const;
+  protected readonly templates = ['standard', 'compact', 'large'] as const;
   protected readonly locale = computed(() => (this.i18n.lang() === 'ar' ? 'ar' : 'en-GB'));
   protected readonly formatBytes = formatBytes;
   protected readonly formatDate = formatDate;
@@ -73,7 +79,13 @@ export class ReportsComponent {
     this.error.set('');
     this.saved.set(null);
     try {
-      const result = await this.ipc.invoke('reports:export', { recordingId: r.id, defaultName });
+      const result = await this.ipc.invoke('reports:export', {
+        recordingId: r.id,
+        defaultName,
+        reportType: this.reportType(),
+        template: this.template(),
+        language: this.reportLang() ?? this.i18n.lang(),
+      });
       if (result) this.saved.set({ recordingId: r.id, sizeBytes: result.sizeBytes });
     } catch (e) {
       this.error.set(describeError(this.i18n, e));

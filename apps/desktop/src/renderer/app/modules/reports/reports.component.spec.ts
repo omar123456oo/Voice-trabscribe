@@ -69,7 +69,7 @@ describe('ReportsComponent', () => {
     const { el, invoke, settle } = await render();
     (el.querySelector(`[data-testid="export-${R.id}"]`) as HTMLButtonElement).click();
     await settle();
-    expect(invoke).toHaveBeenCalledWith('reports:export', { recordingId: R.id, defaultName: 'Tower - meeting' });
+    expect(invoke).toHaveBeenCalledWith('reports:export', expect.objectContaining({ recordingId: R.id, defaultName: 'Tower - meeting', reportType: 'A' }));
     expect(el.querySelector('[data-testid="reports-saved"]')?.textContent).toContain('2');
     expect(el.querySelector('[data-testid="reports-error"]')).toBeFalsy();
   });

@@ -6,6 +6,14 @@
 
 ## Completed features
 
+### Phase 6 — Reports A/B/C (branch `phase-5-topics`, 2026-12-06)
+
+- Reports screen: choose report **A** (verbatim transcript), **B** (topic summaries with cited times), or **C** (comprehensive: speakers overview with roles/unconfirmed marks and speaking time, topic summaries, full transcript).
+- Every report: cover page (project, recording, dates, duration, offline/AI notice), table of contents with page numbers, running header (project · recording), footer "Page X of Y".
+- Layout templates: Standard, Compact, Large print. Report label language English or Arabic (Arabic right-aligned); mixed AR/EN text shaped and bidi-ordered; text stays extractable.
+- Each export is recorded in `generated_reports` (type, template, path). Save location chosen in a native dialog.
+- Not done (owner asked to skip testing): no visual check of AR-only/EN-only/mixed PDFs, no new tests.
+
 ### Phase 5 — Topics and summaries (branch `phase-5-topics`, 2026-12-06)
 
 - **Topic segmentation**: lexical-cohesion boundaries (TextTiling-style, Arabic/English normalisation, long pauses add weight). No model needed; minimum topic 4 segments / 45 s.

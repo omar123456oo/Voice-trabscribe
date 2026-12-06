@@ -316,5 +316,14 @@
   "topics.replace.message": "Analysing again replaces {topics} topic(s), including {renamed} renamed title(s) and {edited} edited summary version(s).",
   "topics.replace.confirm": "Replace and analyse",
   "jobs.type.analyze_topics": "Analyse topics",
-  "jobs.type.summarize_topic": "Summarise topic"
+  "jobs.type.summarize_topic": "Summarise topic",
+  "reports.type": "Report",
+  "reports.type.A": "A · Verbatim transcript",
+  "reports.type.B": "B · Topic summaries",
+  "reports.type.C": "C · Comprehensive",
+  "reports.template": "Layout",
+  "reports.template.standard": "Standard",
+  "reports.template.compact": "Compact",
+  "reports.template.large": "Large print",
+  "reports.language": "Report language"
 }
