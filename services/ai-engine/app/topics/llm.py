@@ -40,6 +40,8 @@ class LlamaCppLlm:
             max_tokens=max_tokens,
             temperature=0.2,
             top_p=0.9,
+            # Grammar-constrained decoding: the model can only emit JSON of the summary shape.
+            response_format={"type": "json_object", "schema": SUMMARY_SCHEMA},
         )
         return r["choices"][0]["message"]["content"] or ""
 
@@ -61,6 +63,25 @@ SYSTEM_PROMPT = (
     "Write in {language}. Reply with JSON only, no other text, in this exact shape: "
     '{{"title": "short topic title", "statements": [{{"text": "one factual sentence", "segments": ["S1", "S3"]}}]}}'
 )
+
+SUMMARY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string"},
+        "statements": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string"},
+                    "segments": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["text", "segments"],
+            },
+        },
+    },
+    "required": ["title", "statements"],
+}
 
 _LANG_NAMES = {"ar": "Arabic", "en": "English"}
 

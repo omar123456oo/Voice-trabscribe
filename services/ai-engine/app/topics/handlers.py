@@ -86,8 +86,13 @@ def _summarise(llm, segs: list[TranscriptSegment], speakers: dict[str, str], lan
         text = seg.edited_text if seg.edited_text is not None else seg.original_text
         lines.append((lid, speakers.get(seg.speaker_id or "", "Unknown"), text))
     system, user = build_prompt(lines, language)
-    raw = llm.complete(system, user, max_tokens=900)
-    return parse_summary(raw, ids)
+    try:
+        return parse_summary(llm.complete(system, user, max_tokens=900), ids)
+    except EngineError as e:
+        if e.code != "LLM_BAD_OUTPUT":
+            raise
+        log.warning("language model output unusable, retrying once")
+        return parse_summary(llm.complete(system, user, max_tokens=1200), ids)
 
 
 def make_analyze_topics_handler(llm_factory: LlmFactory = make_llm):

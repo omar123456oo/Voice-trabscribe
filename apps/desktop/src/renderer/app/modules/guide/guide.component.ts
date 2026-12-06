@@ -1,0 +1,106 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  signal,
+} from "@angular/core";
+import { TranslationService } from "../../core/i18n/translation.service";
+
+interface GuideSection {
+  id: string;
+  icon: string;
+  /** Number of numbered steps; text keys are `guide.<id>.step<N>`. */
+  steps: number;
+  /** Screenshot base names in assets/guide (`<name>-<lang>.png`). */
+  images: string[];
+  tip?: boolean;
+}
+
+/** Step-by-step user guide with real screenshots of the app, in English and Arabic. */
+@Component({
+  selector: "ovi-guide",
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: "./guide.component.html",
+  styleUrl: "./guide.component.scss",
+})
+export class GuideComponent {
+  protected readonly i18n = inject(TranslationService);
+  protected readonly zoomed = signal<string | null>(null);
+
+  protected readonly sections: GuideSection[] = [
+    {
+      id: "start",
+      icon: "space_dashboard",
+      steps: 3,
+      images: ["01-dashboard"],
+    },
+    {
+      id: "models",
+      icon: "deployed_code",
+      steps: 4,
+      images: ["02-models"],
+      tip: true,
+    },
+    {
+      id: "projects",
+      icon: "folder",
+      steps: 4,
+      images: ["03-create-project", "04-project-empty"],
+    },
+    {
+      id: "import",
+      icon: "upload_file",
+      steps: 5,
+      images: ["05-import", "06-recording"],
+      tip: true,
+    },
+    {
+      id: "transcribe",
+      icon: "subtitles",
+      steps: 6,
+      images: ["07-transcribe-dialog", "08-transcript"],
+      tip: true,
+    },
+    {
+      id: "enhance",
+      icon: "noise_control_off",
+      steps: 4,
+      images: ["09-enhance-dialog", "10-ab-compare"],
+    },
+    {
+      id: "speakers",
+      icon: "record_voice_over",
+      steps: 6,
+      images: ["11-speakers", "14-speakers-screen"],
+      tip: true,
+    },
+    {
+      id: "topics",
+      icon: "topic",
+      steps: 6,
+      images: ["12-topics", "15-topics-screen"],
+      tip: true,
+    },
+    { id: "reports", icon: "picture_as_pdf", steps: 5, images: ["13-reports"] },
+    { id: "jobs", icon: "pending_actions", steps: 3, images: ["16-jobs"] },
+    { id: "live", icon: "mic", steps: 4, images: ["17-live-recording"] },
+    { id: "settings", icon: "settings", steps: 3, images: ["18-settings"] },
+  ];
+
+  protected stepKeys(s: GuideSection): string[] {
+    return Array.from(
+      { length: s.steps },
+      (_, i) => `guide.${s.id}.step${i + 1}`,
+    );
+  }
+
+  protected src(name: string): string {
+    return `assets/guide/${name}-${this.i18n.lang()}.png`;
+  }
+
+  protected go(id: string): void {
+    document
+      .getElementById(`guide-${id}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
