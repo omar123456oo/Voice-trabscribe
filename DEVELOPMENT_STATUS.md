@@ -6,6 +6,14 @@
 
 ## Completed features
 
+### Phase 5 — Topics and summaries (branch `phase-5-topics`, 2026-12-06)
+
+- **Topic segmentation**: lexical-cohesion boundaries (TextTiling-style, Arabic/English normalisation, long pauses add weight). No model needed; minimum topic 4 segments / 45 s.
+- **Titles and summaries**: local LLM via llama.cpp (`llama-cpp-python`, MIT) with **Qwen3-1.7B Q8_0 GGUF** (Apache-2.0, `node scripts/fetch-models.mjs --kind llm`, then install in Models). Every summary statement must cite transcript lines; statements without a valid citation are dropped. Citations in the UI jump to that moment in the audio.
+- **Editing**: rename topic, merge with next, split at a segment, reorder, edit summary (saved as a new version), regenerate (new AI version), compare versions. Re-analysing asks before replacing renamed titles or edited summaries (`ALREADY_ANALYZED`).
+- Without an installed language model, analysis fails with `MODEL_NOT_INSTALLED` — nothing is generated or faked.
+- Not done (owner asked to skip testing): no unit/e2e tests for Phase 5, no factual-consistency review on samples. Untested in the running app.
+
 ### Phase 4 — Speakers (branch `phase-4-speakers`, 2026-12-06)
 
 - **Noise reduction** (DeepFilterNet3 ONNX): "Reduce noise" on a recording, Low/Medium/High. Writes a separate enhanced file; the original is never changed. Original/Enhanced A/B toggle in the player keeps the playback position.

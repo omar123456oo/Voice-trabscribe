@@ -9,6 +9,7 @@ import { ModelManagerComponent } from './modules/models/model-manager.component'
 import { ReportsComponent } from './modules/reports/reports.component';
 import { SettingsComponent } from './modules/settings/settings.component';
 import { SpeakersScreenComponent } from './modules/speakers/speakers-screen.component';
+import { TopicsScreenComponent } from './modules/topics/topics-screen.component';
 import { PlannedScreenComponent } from './modules/placeholder/planned-screen.component';
 
 export interface NavItem {
@@ -45,7 +46,7 @@ export const routes: Routes = [
   { path: 'jobs', component: ProcessingMonitorComponent },
   { path: 'transcription', component: ModelManagerComponent },
   { path: 'speakers', component: SpeakersScreenComponent },
-  planned('topics', 'nav.topics', 5),
+  { path: 'topics', component: TopicsScreenComponent },
   { path: 'reports', component: ReportsComponent },
   { path: 'settings', component: SettingsComponent },
   { path: '**', redirectTo: '' },

@@ -118,7 +118,7 @@ export const audioCandidateSchema = z.object({
 });
 export type AudioCandidateDto = z.infer<typeof audioCandidateSchema>;
 
-export const jobTypeSchema = z.enum(['import_audio', 'export_project', 'restore_project', 'transcribe', 'enhance', 'diarize']);
+export const jobTypeSchema = z.enum(['import_audio', 'export_project', 'restore_project', 'transcribe', 'enhance', 'diarize', 'analyze_topics', 'summarize_topic']);
 export const jobStatusSchema = z.enum(['queued', 'running', 'completed', 'failed', 'cancelled']);
 export const jobSchema = z.object({
   id: uuid,
@@ -202,3 +202,33 @@ export const speakerRoleAssignmentSchema = z.object({
   createdAt: isoString,
 });
 export type SpeakerRoleAssignmentDto = z.infer<typeof speakerRoleAssignmentSchema>;
+
+export const summaryStatementSchema = z.object({ text: z.string(), segmentIds: z.array(uuid) });
+export type SummaryStatementDto = z.infer<typeof summaryStatementSchema>;
+
+export const topicSummarySchema = z.object({
+  id: uuid,
+  topicId: uuid,
+  language: z.string(),
+  version: z.number().int(),
+  statements: z.array(summaryStatementSchema),
+  isAiGenerated: z.boolean(),
+  modelId: uuid.nullable(),
+  createdAt: isoString,
+});
+export type TopicSummaryDto = z.infer<typeof topicSummarySchema>;
+
+export const topicSchema = z.object({
+  id: uuid,
+  recordingId: uuid,
+  title: z.string(),
+  titleOriginal: z.string(),
+  titleEdited: z.string().nullable(),
+  displayOrder: z.number().int(),
+  startMs: z.number().int(),
+  endMs: z.number().int(),
+  segmentIds: z.array(uuid),
+  summary: topicSummarySchema.nullable(),
+  summaryVersions: z.number().int(),
+});
+export type TopicDto = z.infer<typeof topicSchema>;

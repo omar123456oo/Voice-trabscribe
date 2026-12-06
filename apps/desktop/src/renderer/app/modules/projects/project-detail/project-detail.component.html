@@ -83,6 +83,10 @@
             (click)="diarize()" data-testid="diarize">
             <span class="material-symbols-outlined" aria-hidden="true">record_voice_over</span>{{ i18n.t('speakers.detect') }}
           </button>
+          <button type="button" class="btn btn--quiet" [disabled]="s.status !== 'processed' || busyWith(s, 'analyze_topics') || transcribing(s)"
+            (click)="analyzeTopics()" data-testid="analyze-topics">
+            <span class="material-symbols-outlined" aria-hidden="true">topic</span>{{ i18n.t('topics.analyze') }}
+          </button>
           <div class="segmented" role="group" [attr.aria-label]="i18n.t('enhance.compare')" data-testid="ab-toggle">
             <button type="button" [attr.aria-pressed]="variant() === 'original' || !s.hasEnhancedAudio" (click)="variant.set('original')"
               data-testid="ab-original">{{ i18n.t('enhance.original') }}</button>
@@ -94,6 +98,12 @@
           <section class="panel speakers-wrap">
             <ovi-speakers-panel [recordingId]="s.id" [refreshKey]="speakerKey()" [readOnly]="busyWith(s, 'diarize') || transcribing(s)"
               (changed)="speakerRev.set(speakerRev() + 1)" data-testid="speakers-panel" />
+          </section>
+          <section class="panel speakers-wrap">
+            <h2 class="sub-head">{{ i18n.t('nav.topics') }}</h2>
+            <ovi-topics-panel [recordingId]="s.id" [refreshKey]="speakerKey()"
+              [readOnly]="busyWith(s, 'analyze_topics') || busyWith(s, 'summarize_topic') || transcribing(s)"
+              (seekTo)="player()?.seekTo($event / 1000)" data-testid="topics-panel" />
           </section>
           <ovi-transcript-panel [recordingId]="s.id" [currentTimeMs]="player()?.currentTimeMs() ?? 0"
             [refreshKey]="speakerKey()" [readOnly]="transcribing(s) || busyWith(s, 'diarize')"

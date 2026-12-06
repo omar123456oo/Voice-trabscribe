@@ -16,6 +16,7 @@ import { StateMessageComponent } from '../../../shared/state-message.component';
 import { AudioPlayerComponent } from '../../audio/audio-player/audio-player.component';
 import { EnhanceDialogComponent, type EnhanceData, type EnhanceIntensity } from '../../audio/enhance-dialog.component';
 import { SpeakersPanelComponent } from '../../speakers/speakers-panel.component';
+import { TopicsPanelComponent } from '../../topics/topics-panel.component';
 import { JobListComponent } from '../../jobs/job-list.component';
 import { TranscribeDialogComponent, type TranscribeData, type TranscribeResult } from '../../transcription/transcribe-dialog.component';
 import { TranscriptPanelComponent } from '../../transcription/transcript-panel.component';
@@ -26,7 +27,7 @@ type Tab = 'recordings' | 'history';
 @Component({
   selector: 'ovi-project-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, StateMessageComponent, AudioPlayerComponent, JobListComponent, TranscriptPanelComponent, SpeakersPanelComponent],
+  imports: [RouterLink, StateMessageComponent, AudioPlayerComponent, JobListComponent, TranscriptPanelComponent, SpeakersPanelComponent, TopicsPanelComponent],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
 })
@@ -116,7 +117,7 @@ export class ProjectDetailComponent {
   }
 
   /** True while a job of `type` for this recording is queued or running. */
-  protected busyWith(r: RecordingDto, type: 'enhance' | 'diarize'): boolean {
+  protected busyWith(r: RecordingDto, type: 'enhance' | 'diarize' | 'analyze_topics' | 'summarize_topic'): boolean {
     return this.jobsSvc
       .jobs()
       .some((j) => j.recordingId === r.id && j.jobType === type && (j.status === 'queued' || j.status === 'running'));
@@ -145,6 +146,30 @@ export class ProjectDetailComponent {
       if (!intensity) return;
       this.jobsSvc.upsert(await this.ipc.invoke('audio:enhance', { recordingId: r.id, intensity }));
       this.notify?.success(this.i18n.t('enhance.started'));
+    });
+  }
+
+  protected async analyzeTopics(replace = false): Promise<void> {
+    const r = this.selected();
+    if (!r || r.status !== 'processed' || this.busyWith(r, 'analyze_topics')) return;
+    await this.run(async () => {
+      try {
+        this.jobsSvc.upsert(await this.ipc.invoke('topics:analyze', { recordingId: r.id, ...(replace ? { replace: true } : {}) }));
+        this.notify?.success(this.i18n.t('topics.started'));
+      } catch (e) {
+        if (!(e instanceof IpcError && e.code === 'ALREADY_ANALYZED')) throw e;
+        const n = (k: string) => (typeof e.data?.[k] === 'number' ? (e.data[k] as number) : 0);
+        const ref = this.dialog.open<ConfirmDialogComponent, ConfirmData, boolean>(ConfirmDialogComponent, {
+          data: {
+            title: this.i18n.t('topics.replace.title'),
+            message: this.i18n.t('topics.replace.message', { topics: n('topics'), renamed: n('renamedTopics'), edited: n('editedSummaries') }),
+            confirmLabel: this.i18n.t('topics.replace.confirm'),
+            cancelLabel: this.i18n.t('projects.create.cancel'),
+            danger: true,
+          },
+        });
+        if (await firstValueFrom(ref.afterClosed())) await this.analyzeTopics(true);
+      }
     });
   }
 

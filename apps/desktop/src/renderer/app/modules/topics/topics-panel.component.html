@@ -1,0 +1,94 @@
+@if (error()) {
+  <p class="err" role="note">{{ error() }}</p>
+} @else if (topics() === null) {
+  <p class="muted">{{ i18n.t('transcript.loading') }}</p>
+} @else if (ordered().length === 0) {
+  <p class="muted" data-testid="topics-empty">{{ i18n.t('topics.empty') }}</p>
+} @else {
+  <ol class="topics" data-testid="topics-list">
+    @for (t of ordered(); track t.id; let first = $first; let last = $last) {
+      <li class="topic" [attr.data-topic]="t.id">
+        <div class="topic__head">
+          <input class="text-input topic__title" dir="auto" [value]="t.title" [readOnly]="readOnly()"
+            (blur)="rename(t, $any($event.target).value)" (keydown.enter)="$any($event.target).blur()"
+            [attr.aria-label]="i18n.t('topics.title')" data-testid="topic-title" />
+          <button type="button" class="link" dir="ltr" (click)="seekTo.emit(t.startMs)">{{ time(t.startMs) }}–{{ time(t.endMs) }}</button>
+          @if (t.titleEdited !== null) { <span class="chip">{{ i18n.t('transcript.edited') }}</span> }
+          <span class="spacer"></span>
+          <button type="button" class="icon-btn" [disabled]="first || busy() || readOnly()" (click)="move(t, -1)"
+            [attr.aria-label]="i18n.t('topics.up')" [title]="i18n.t('topics.up')"><span class="material-symbols-outlined">arrow_upward</span></button>
+          <button type="button" class="icon-btn" [disabled]="last || busy() || readOnly()" (click)="move(t, 1)"
+            [attr.aria-label]="i18n.t('topics.down')" [title]="i18n.t('topics.down')"><span class="material-symbols-outlined">arrow_downward</span></button>
+          <button type="button" class="icon-btn" [disabled]="last || busy() || readOnly()" (click)="mergeNext(t)"
+            [attr.aria-label]="i18n.t('topics.mergeNext')" [title]="i18n.t('topics.mergeNext')" data-testid="topic-merge">
+            <span class="material-symbols-outlined">merge</span></button>
+          <select class="text-input split" [disabled]="busy() || readOnly() || t.segmentIds.length < 2"
+            (change)="split(t, $any($event.target).value); $any($event.target).value = ''" [attr.aria-label]="i18n.t('topics.splitAt')"
+            data-testid="topic-split">
+            <option value="">{{ i18n.t('topics.splitAt') }}</option>
+            @for (s of segmentsOf(t).slice(1); track s.id) {
+              <option [value]="s.id" dir="auto">{{ snippet(s) }}</option>
+            }
+          </select>
+        </div>
+
+        @let e = editing();
+        @if (e && e.topicId === t.id) {
+          <div class="edit">
+            @for (st of t.summary?.statements ?? []; track $index; let i = $index) {
+              <textarea class="text-input" dir="auto" rows="2" [value]="e.texts[i]" (input)="setDraft(i, $any($event.target).value)"
+                data-testid="statement-edit"></textarea>
+            }
+            <div class="row">
+              <button type="button" class="btn btn--quiet btn--sm" (click)="editing.set(null)">{{ i18n.t('projects.create.cancel') }}</button>
+              <button type="button" class="btn btn--primary btn--sm" (click)="saveEdit(t)" [disabled]="busy()" data-testid="statement-save">
+                {{ i18n.t('topics.saveSummary') }}</button>
+            </div>
+          </div>
+        } @else if (t.summary; as sum) {
+          <ul class="statements" data-testid="topic-summary">
+            @for (st of sum.statements; track $index) {
+              <li dir="auto">
+                {{ st.text }}
+                @for (sid of st.segmentIds; track sid) {
+                  <button type="button" class="cite" dir="ltr" (click)="cite(sid)" [attr.data-segment]="sid" data-testid="citation">[{{ citeLabel(sid) }}]</button>
+                }
+              </li>
+            }
+          </ul>
+          <p class="meta">
+            {{ i18n.t(sum.isAiGenerated ? 'topics.aiVersion' : 'topics.userVersion', { v: sum.version }) }}
+          </p>
+        } @else {
+          <p class="muted">{{ i18n.t('topics.noSummary') }}</p>
+        }
+
+        <div class="row">
+          <button type="button" class="btn btn--quiet btn--sm" (click)="regenerate(t)" [disabled]="busy() || readOnly()" data-testid="topic-regenerate">
+            {{ i18n.t('topics.regenerate') }}</button>
+          @if (t.summary) {
+            <button type="button" class="btn btn--quiet btn--sm" (click)="startEdit(t)" [disabled]="busy() || readOnly()" data-testid="topic-edit">
+              {{ i18n.t('topics.editSummary') }}</button>
+          }
+          @if (t.summaryVersions > 1) {
+            <button type="button" class="btn btn--quiet btn--sm" (click)="toggleVersions(t)" data-testid="topic-compare">
+              {{ i18n.t('topics.compare', { n: t.summaryVersions }) }}</button>
+          }
+        </div>
+
+        @if (versions().get(t.id); as vs) {
+          <div class="versions" data-testid="topic-versions">
+            @for (v of vs; track v.id) {
+              <div class="version">
+                <p class="meta">{{ i18n.t(v.isAiGenerated ? 'topics.aiVersion' : 'topics.userVersion', { v: v.version }) }}</p>
+                <ul class="statements">
+                  @for (st of v.statements; track $index) { <li dir="auto">{{ st.text }}</li> }
+                </ul>
+              </div>
+            }
+          </div>
+        }
+      </li>
+    }
+  </ol>
+}

@@ -15,6 +15,9 @@ import {
   speakerSchema,
   speakerRoleSchema,
   speakerRoleAssignmentSchema,
+  topicSchema,
+  topicSummarySchema,
+  summaryStatementSchema,
   uiLanguageSchema,
   uiThemeSchema,
 } from './models';
@@ -161,6 +164,29 @@ export const ipcContract = {
     request: z.object({ speakerId: id, role: speakerRoleSchema, customRole: z.string().trim().max(64).nullable().optional() }).strict(),
     response: speakerRoleAssignmentSchema,
   },
+  'topics:analyze': {
+    request: z
+      .object({ recordingId: id, replace: z.boolean().optional(), modelId: id.optional(), language: z.enum(['ar', 'en', 'auto']).optional() })
+      .strict(),
+    response: jobSchema,
+  },
+  'topics:list': { request: z.object({ recordingId: id }).strict(), response: z.array(topicSchema) },
+  'topics:rename': { request: z.object({ id, title: z.string().trim().max(200).nullable() }).strict(), response: topicSchema },
+  'topics:merge': { request: z.object({ targetId: id, sourceId: id }).strict(), response: topicSchema },
+  'topics:split': {
+    request: z.object({ id, atSegmentId: id, title: z.string().trim().min(1).max(200).optional() }).strict(),
+    response: topicSchema,
+  },
+  'topics:reorder': {
+    request: z.object({ recordingId: id, orderedIds: z.array(id).max(10_000) }).strict(),
+    response: z.object({ ok: z.literal(true) }),
+  },
+  'topics:summaries': { request: z.object({ topicId: id }).strict(), response: z.array(topicSummarySchema) },
+  'topics:edit-summary': {
+    request: z.object({ topicId: id, statements: z.array(summaryStatementSchema).max(500) }).strict(),
+    response: topicSummarySchema,
+  },
+  'topics:regenerate': { request: z.object({ topicId: id }).strict(), response: jobSchema },
   'transcripts:list': { request: z.object({ recordingId: id }).strict(), response: z.array(transcriptSegmentSchema) },
   'transcripts:update-segment': {
     request: z.object({ id, editedText: z.string() }).strict(),
@@ -227,6 +253,15 @@ export const ENGINE_METHOD: Record<Exclude<IpcChannel, MainHandledChannel>, stri
   'speaker-roles:suggest': 'speakerRoles.suggest',
   'speaker-roles:confirm': 'speakerRoles.confirm',
   'speaker-roles:set': 'speakerRoles.set',
+  'topics:analyze': 'topics.analyze',
+  'topics:list': 'topics.list',
+  'topics:rename': 'topics.rename',
+  'topics:merge': 'topics.merge',
+  'topics:split': 'topics.split',
+  'topics:reorder': 'topics.reorder',
+  'topics:summaries': 'topics.summaries',
+  'topics:edit-summary': 'topics.editSummary',
+  'topics:regenerate': 'topics.regenerate',
   'transcripts:list': 'transcripts.list',
   'transcripts:update-segment': 'transcripts.updateSegment',
   'transcripts:reset-segment': 'transcripts.resetSegment',
