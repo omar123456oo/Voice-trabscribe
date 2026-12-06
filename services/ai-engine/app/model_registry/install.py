@@ -70,7 +70,7 @@ _SAFE_SEGMENT = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 # The model kinds this phase installs or runs (see app.model_registry.catalog); keep this a
 # tuple, not the full `modelKindSchema` set, so a package can never claim a kind the engine does
 # not actually support yet.
-_SUPPORTED_KINDS = ("asr", "vad", "denoise", "diarization")
+_SUPPORTED_KINDS = ("asr", "vad", "denoise", "diarization", "llm")
 
 
 def _invalid(message: str) -> EngineError:

@@ -30,6 +30,8 @@ from app.projects import archive
 from app.recording.live import LiveRecordings
 from app.reports.handlers import export_report
 from app.system import hardware
+from app.topics.handlers import already_analyzed
+from app.topics.repo import TopicsRepo, summary_to_dto
 
 log = logging.getLogger(__name__)
 
@@ -317,6 +319,101 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
         with session_scope(ctx.db) as s:
             return assignment_to_dto(RolesRepo(s).set_by_user(speaker_id, role, custom))
 
+    def topics_analyze(p: dict) -> dict:
+        recording_id = _required_str(p, "recordingId", 36)
+        replace = _optional_bool(p, "replace", False)
+        model_id = p.get("modelId")
+        if model_id is not None and (not isinstance(model_id, str) or len(model_id) > 36):
+            raise InvalidParams("modelId must be a string")
+        language = p.get("language", "auto")
+        if language not in ("ar", "en", "auto"):
+            raise InvalidParams("language must be ar, en or auto")
+        with session_scope(ctx.db) as s:
+            project_id = RecordingsRepo(s).get(recording_id).project_id
+            if not replace:
+                work = TopicsRepo(s).user_work(recording_id)
+                if work is not None:
+                    raise already_analyzed(work)
+        return ctx.jobs.submit(
+            "analyze_topics",
+            project_id,
+            {"recordingId": recording_id, "replace": replace, "modelId": model_id, "language": language},
+            recording_id=recording_id,
+        )
+
+    def topics_list(p: dict) -> list[dict]:
+        rid = _required_str(p, "recordingId", 36)
+        with session_scope(ctx.db) as s:
+            repo = TopicsRepo(s)
+            return [repo.to_dto(t) for t in repo.for_recording(rid)]
+
+    def topics_rename(p: dict) -> dict:
+        tid = _required_str(p, "id", 36)
+        title = p.get("title")
+        if title is not None and (not isinstance(title, str) or len(title) > 200):
+            raise InvalidParams("title must be a string of at most 200 characters, or null")
+        with session_scope(ctx.db) as s:
+            repo = TopicsRepo(s)
+            return repo.to_dto(repo.rename(tid, title))
+
+    def topics_merge(p: dict) -> dict:
+        with session_scope(ctx.db) as s:
+            repo = TopicsRepo(s)
+            return repo.to_dto(repo.merge(_required_str(p, "targetId", 36), _required_str(p, "sourceId", 36)))
+
+    def topics_split(p: dict) -> dict:
+        title = p.get("title") or "New topic"
+        if not isinstance(title, str) or len(title) > 200:
+            raise InvalidParams("title must be a string of at most 200 characters")
+        with session_scope(ctx.db) as s:
+            repo = TopicsRepo(s)
+            return repo.to_dto(repo.split(_required_str(p, "id", 36), _required_str(p, "atSegmentId", 36), title))
+
+    def topics_reorder(p: dict) -> dict:
+        rid = _required_str(p, "recordingId", 36)
+        ids = p.get("orderedIds")
+        if not isinstance(ids, list) or not all(isinstance(x, str) and len(x) <= 36 for x in ids) or len(ids) > 10_000:
+            raise InvalidParams("orderedIds must be a list of topic ids")
+        with session_scope(ctx.db) as s:
+            TopicsRepo(s).reorder(rid, ids)
+        return {"ok": True}
+
+    def topics_summaries(p: dict) -> list[dict]:
+        with session_scope(ctx.db) as s:
+            return [summary_to_dto(x) for x in TopicsRepo(s).summaries(_required_str(p, "topicId", 36))]
+
+    def topics_edit_summary(p: dict) -> dict:
+        tid = _required_str(p, "topicId", 36)
+        statements = p.get("statements")
+        ok = (
+            isinstance(statements, list)
+            and len(statements) <= 500
+            and all(
+                isinstance(st, dict)
+                and isinstance(st.get("text"), str)
+                and 0 < len(st["text"].strip()) <= 1000
+                and isinstance(st.get("segmentIds"), list)
+                and all(isinstance(x, str) for x in st["segmentIds"])
+                for st in statements
+            )
+        )
+        if not ok:
+            raise InvalidParams("statements must be a list of {text, segmentIds}")
+        clean = [{"text": st["text"].strip(), "segmentIds": list(dict.fromkeys(st["segmentIds"]))} for st in statements]
+        with session_scope(ctx.db) as s:
+            repo = TopicsRepo(s)
+            latest = repo.summaries(tid)
+            language = latest[-1].language if latest else "en"
+            return summary_to_dto(repo.add_summary(tid, language, clean, ai=False, model_id=None))
+
+    def topics_regenerate(p: dict) -> dict:
+        tid = _required_str(p, "topicId", 36)
+        with session_scope(ctx.db) as s:
+            topic = TopicsRepo(s).get(tid)
+            rec = RecordingsRepo(s).get(topic.recording_id)
+            project_id, recording_id = rec.project_id, rec.id
+        return ctx.jobs.submit("summarize_topic", project_id, {"topicId": tid}, recording_id=recording_id)
+
     def reports_export(p: dict) -> dict:
         rid = _required_str(p, "recordingId", 36)
         dest = _required_str(p, "destPath", 4096)
@@ -409,6 +506,15 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     server.register("projects.list", projects_list)
     server.register("dashboard.stats", stats)
     server.register("reports.export", reports_export)
+    server.register("topics.analyze", topics_analyze)
+    server.register("topics.list", topics_list)
+    server.register("topics.rename", topics_rename)
+    server.register("topics.merge", topics_merge)
+    server.register("topics.split", topics_split)
+    server.register("topics.reorder", topics_reorder)
+    server.register("topics.summaries", topics_summaries)
+    server.register("topics.editSummary", topics_edit_summary)
+    server.register("topics.regenerate", topics_regenerate)
     server.register("settings.get", settings_get)
     server.register("settings.set", settings_set)
     server.register("models.list", models_list)

@@ -21,6 +21,8 @@ The application is distributed commercially. Every dependency must allow commerc
 | fpdf2 | PDF report layout | **LGPL-3.0-only** (see below) |
 | python-bidi | Right-to-left reordering for Arabic in PDF reports | **LGPL-3.0** (see below) |
 | arabic-reshaper | Arabic glyph joining for PDF reports | MIT |
+| llama-cpp-python (llama.cpp) | Local LLM runtime for topic titles and summaries | MIT |
+| Qwen3-1.7B GGUF (model package, not bundled in the installer by default) | Topic titles and summaries | Apache-2.0 |
 | Noto Sans, Noto Naskh Arabic (vendored in `services/ai-engine/app/reports/fonts/`) | PDF report text | OFL-1.1 |
 
 ### fpdf2 and python-bidi (LGPL)

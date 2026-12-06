@@ -61,6 +61,12 @@ DIARIZATION_MODELS: dict[str, ModelSpec] = {
 }
 
 
+# Qwen3 instruct GGUF (Apache-2.0) for topic titles and summaries, run through llama.cpp.
+LLM_MODELS: dict[str, ModelSpec] = {
+    "qwen3-1.7b": ModelSpec(name="qwen3-1.7b", version="1.0.0", licence="Apache-2.0", min_ram_gb=3, kind="llm"),
+}
+
+
 def recommend(cpu_threads: int, ram_total_bytes: int) -> str:
     """Pick a sane default catalog key for the given hardware.
 

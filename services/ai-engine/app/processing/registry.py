@@ -13,6 +13,8 @@ from app.enhancement import handlers as enhancement_handlers
 from app.processing import handlers
 from app.processing.jobs import JobManager, Notify
 from app.projects import archive
+from app.topics import handlers as topic_handlers
+from app.topics.llm import LlmFactory, make_llm
 from app.transcription import handlers as transcription_handlers
 from app.transcription.whisper_engine import WhisperEngine
 
@@ -26,6 +28,7 @@ def build_job_manager(
     ),
     enhance_fn: enhancement_handlers.EnhanceFn = denoiser.enhance,
     diarizer_factory: DiarizerFactory = make_diarizer,
+    llm_factory: LlmFactory = make_llm,
 ) -> JobManager:
     return JobManager(
         db,
@@ -38,6 +41,8 @@ def build_job_manager(
             "transcribe": transcription_handlers.make_transcribe_handler(whisper_factory),
             "enhance": enhancement_handlers.make_enhance_handler(enhance_fn),
             "diarize": diarization_handlers.make_diarize_handler(diarizer_factory),
+            "analyze_topics": topic_handlers.make_analyze_topics_handler(llm_factory),
+            "summarize_topic": topic_handlers.make_summarize_topic_handler(llm_factory),
         },
         cleanups={
             "import_audio": lambda ctx, job: handlers.cleanup_import(ctx, job.recording_id),

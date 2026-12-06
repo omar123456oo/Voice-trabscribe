@@ -16,6 +16,7 @@
 //   node scripts/fetch-models.mjs --kind denoise
 //   node scripts/fetch-models.mjs --kind diarization                   (fetches both segmentation and embedding)
 //   node scripts/fetch-models.mjs --kind diarization --model pyannote-segmentation
+//   node scripts/fetch-models.mjs --kind llm
 //
 // This is a developer convenience only - the shipped app never runs this script. It
 // only reads local model packages that were already fetched and verified this way.
@@ -26,7 +27,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SUPPORTED_KINDS = ['asr', 'vad', 'denoise', 'diarization'];
+const SUPPORTED_KINDS = ['asr', 'vad', 'denoise', 'diarization', 'llm'];
 const CATALOG_KEYS = ['small', 'medium', 'large-v3-turbo', 'large-v3'];
 
 // Hugging Face repo for each catalog key. All are public, ungated, multilingual
@@ -86,6 +87,14 @@ const SOURCES = {
       folderName: 'embedding',
     },
   },
+  // Phase 5: official Qwen GGUF (Apache-2.0), public and ungated on Hugging Face (verified 200, 1.83 GB).
+  llm: {
+    'qwen3-1.7b': {
+      url: 'https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf',
+      licence: 'Apache-2.0',
+      fileName: 'Qwen3-1.7B-Q8_0.gguf',
+    },
+  },
 };
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -97,6 +106,7 @@ if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log('  --kind vad: fetches the Silero VAD model (--model not needed)');
   console.log('  --kind denoise: fetches the DeepFilterNet3 ONNX graphs (--model not needed)');
   console.log('  --kind diarization: fetches segmentation + embedding models; --model restricts to one');
+  console.log('  --kind llm: fetches the Qwen3-1.7B GGUF used for topic titles and summaries');
   process.exit(0);
 }
 
