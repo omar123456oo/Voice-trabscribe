@@ -1,7 +1,7 @@
 # Development Status
 
 **Current phase:** Phases 4–7 code complete on branches `phase-4-speakers` → `phase-5-topics` → `phase-7-production` (stacked, not merged). Untested since Phase 4 Task 5 by owner request; installers not yet built.
-**Next phase:** Phase 4 — Pilot / GCI classification.
+**Next steps:** run the test suites, build installers on Linux and Windows, run docs/offline-verification.md, then merge the stacked branches into `main`.
 **Last updated:** 2026-12-05
 
 ## Completed features
