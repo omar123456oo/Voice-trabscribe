@@ -353,6 +353,49 @@ describe('project backup channels', () => {
   });
 });
 
+describe('reports:export', () => {
+  const RID = '22222222-2222-4222-8222-222222222222';
+  function setup(dest: string | null) {
+    const handlers = new Map<string, Handler>();
+    const ipcMain: IpcMainLike = { handle: (c, fn) => void handlers.set(c, fn as Handler) };
+    const calls: [string, unknown][] = [];
+    const names: string[] = [];
+    const engine: EngineLike = {
+      status: () => ({ state: 'ready' }),
+      restart: async () => undefined,
+      client: () =>
+        ({
+          call: async (m: string, p?: unknown) => {
+            calls.push([m, p]);
+            if (m === 'reports.export') return { sizeBytes: 4321 };
+            throw new Error(m);
+          },
+        }) as never,
+    };
+    registerIpc(ipcMain, engine, () => undefined, {
+      pickFiles: async () => [],
+      tokens: new PathTokenStore(),
+      pickReportDestination: async (n) => (names.push(n), dest),
+    });
+    return { handlers, calls, names };
+  }
+
+  it('asks where to save, then exports to that path', async () => {
+    const { handlers, calls, names } = setup('/home/u/r.pdf');
+    const r = await handlers.get('reports:export')!(goodEvent, { recordingId: RID, defaultName: 'تمرين - a.wav' });
+    expect(r).toEqual({ ok: true, data: { sizeBytes: 4321 } });
+    expect(names).toEqual(['تمرين - a.wav']);
+    expect(calls).toEqual([['reports.export', { recordingId: RID, destPath: '/home/u/r.pdf' }]]);
+  });
+
+  it('a cancelled dialog returns null and never calls the engine', async () => {
+    const { handlers, calls } = setup(null);
+    const r = await handlers.get('reports:export')!(goodEvent, { recordingId: RID, defaultName: 'x' });
+    expect(r).toEqual({ ok: true, data: null });
+    expect(calls).toEqual([]);
+  });
+});
+
 describe('safeFileName', () => {
   it('removes characters Windows forbids', () => {
     expect(safeFileName('تمرين: الشمال/1?')).toBe('تمرين الشمال 1');

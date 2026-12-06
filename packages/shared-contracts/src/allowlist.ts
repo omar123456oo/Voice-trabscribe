@@ -14,6 +14,7 @@ export const IPC_CHANNELS = [
   'projects:delete',
   'projects:export',
   'projects:restore',
+  'reports:export',
   'audio:pick-files',
   'audio:import',
   'recordings:list',
