@@ -23,3 +23,19 @@ def test_catalog_entries_are_multilingual_and_mit():
         assert not spec.name.endswith(".en"), f"{key} must not be an English-only model"
         assert spec.licence == "MIT"
         assert spec.min_ram_gb > 0
+
+
+def test_catalog_has_four_kinds():
+    from app.model_registry.catalog import ASR_MODELS, DENOISE_MODELS, DIARIZATION_MODELS, VAD_MODELS
+
+    assert ASR_MODELS["small"].kind == "asr"
+    assert VAD_MODELS["silero"].kind == "vad"
+    assert DENOISE_MODELS["deepfilternet3"].kind == "denoise"
+    assert DIARIZATION_MODELS["pyannote-segmentation"].kind == "diarization"
+    assert DIARIZATION_MODELS["3dspeaker-embedding"].kind == "diarization"
+
+
+def test_install_accepts_new_kinds():
+    from app.model_registry.install import _SUPPORTED_KINDS
+
+    assert set(_SUPPORTED_KINDS) == {"asr", "vad", "denoise", "diarization"}

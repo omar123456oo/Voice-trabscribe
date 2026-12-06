@@ -184,7 +184,9 @@ def test_install_rejects_path_traversal_in_manifest_fields(db, tmp_path, field):
 
 
 def test_install_rejects_unsupported_kind(db, tmp_path):
-    src = _make_fake_package(tmp_path / "pkg_kind", files={"a.bin": b"x"}, kind="vad")
+    # "vad" became a supported kind in Phase 4 Task 1 -- use a kind that is still
+    # outside `_SUPPORTED_KINDS` to keep this test meaningful.
+    src = _make_fake_package(tmp_path / "pkg_kind", files={"a.bin": b"x"}, kind="translation")
     with pytest.raises(EngineError) as e:
         install_from_directory(db, tmp_path / "data", src)
     assert e.value.code == "MODEL_PACKAGE_INVALID"

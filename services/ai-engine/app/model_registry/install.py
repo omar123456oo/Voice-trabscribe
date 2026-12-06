@@ -41,9 +41,11 @@ individually - hashed and size-checked against the bytes on disk - before anythi
 is copied into the data directory.
 
 `kind`, `name` and `version` are validated against a strict pattern before they are ever
-used to build a filesystem path, and only `kind == "asr"` is accepted (the only model kind
-this phase installs or runs) -- see `_SAFE_SEGMENT` and `_SUPPORTED_KINDS`. `.en` (English-only)
-model names are rejected: only multilingual Whisper models are supported (Global Constraint).
+used to build a filesystem path, and only a kind in `_SUPPORTED_KINDS` is accepted -- see
+`_SAFE_SEGMENT` and `_SUPPORTED_KINDS`. `.en` (English-only) model names are rejected: only
+multilingual Whisper models are supported (Global Constraint). None of the Phase 4 kinds
+(`vad`, `denoise`, `diarization`) use `.en`-suffixed names, so this check never fires for
+them in practice, but it is cheap to leave unconditional rather than scope it to `kind == "asr"`.
 """
 
 import hashlib
@@ -65,10 +67,10 @@ _REQUIRED_TOP = ("kind", "name", "version", "licence", "files")
 # No '/' (path separator) and no way to spell '..' alone -- checked separately below too, since a
 # regex permitting '.' cannot otherwise rule out the two-character string "..".
 _SAFE_SEGMENT = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
-# The only model kind this phase installs or runs (see app.model_registry.catalog); keep this a
+# The model kinds this phase installs or runs (see app.model_registry.catalog); keep this a
 # tuple, not the full `modelKindSchema` set, so a package can never claim a kind the engine does
 # not actually support yet.
-_SUPPORTED_KINDS = ("asr",)
+_SUPPORTED_KINDS = ("asr", "vad", "denoise", "diarization")
 
 
 def _invalid(message: str) -> EngineError:

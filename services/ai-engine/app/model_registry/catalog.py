@@ -1,9 +1,20 @@
-"""Catalog of supported faster-whisper ASR models and a hardware-based recommendation.
+"""Catalog of supported models across all four Phase 1-4 kinds, and a hardware-based
+ASR recommendation.
 
-Only multilingual Whisper models are listed here; English-only (".en") variants are
-never added. Each entry corresponds to a public, ungated CTranslate2 conversion of a
-Whisper checkpoint from a verified MIT-licensed Hugging Face source; the concrete
-repo for each key lives in scripts/fetch-models.mjs's REPOS map.
+Only multilingual Whisper models are listed under ASR_MODELS; English-only (".en")
+variants are never added. Each ASR entry corresponds to a public, ungated CTranslate2
+conversion of a Whisper checkpoint from a verified MIT-licensed Hugging Face source;
+the concrete repo for each key lives in scripts/fetch-models.mjs's REPOS map.
+
+VAD_MODELS, DENOISE_MODELS and DIARIZATION_MODELS (Phase 4) are public, ungated GitHub
+release/repo assets fetched the same way -- see scripts/fetch-models.mjs's SOURCES map
+for the concrete URL for each key, and that script's ledger comment for the one
+candidate substitution this phase needed (DeepFilterNet3's ONNX export is a file
+checked into the repo, not a release asset).
+
+Every `ModelSpec.name` below is the same string later passed as the `name` argument to
+`ModelRegistryRepo.find_by_kind_and_name(kind, name)` once a package is installed --
+i.e. it doubles as the stable catalog key for lookups, not just a display label.
 """
 
 from dataclasses import dataclass
@@ -15,13 +26,38 @@ class ModelSpec:
     version: str
     licence: str
     min_ram_gb: int
+    kind: str
 
 
 ASR_MODELS: dict[str, ModelSpec] = {
-    "small": ModelSpec(name="whisper-small", version="1.0.0", licence="MIT", min_ram_gb=2),
-    "medium": ModelSpec(name="whisper-medium", version="1.0.0", licence="MIT", min_ram_gb=5),
-    "large-v3-turbo": ModelSpec(name="whisper-large-v3-turbo", version="1.0.0", licence="MIT", min_ram_gb=6),
-    "large-v3": ModelSpec(name="whisper-large-v3", version="1.0.0", licence="MIT", min_ram_gb=10),
+    "small": ModelSpec(name="whisper-small", version="1.0.0", licence="MIT", min_ram_gb=2, kind="asr"),
+    "medium": ModelSpec(name="whisper-medium", version="1.0.0", licence="MIT", min_ram_gb=5, kind="asr"),
+    "large-v3-turbo": ModelSpec(
+        name="whisper-large-v3-turbo", version="1.0.0", licence="MIT", min_ram_gb=6, kind="asr"
+    ),
+    "large-v3": ModelSpec(name="whisper-large-v3", version="1.0.0", licence="MIT", min_ram_gb=10, kind="asr"),
+}
+
+# Silero VAD (MIT), fetched from k2-fsa/sherpa-onnx's public release assets.
+VAD_MODELS: dict[str, ModelSpec] = {
+    "silero": ModelSpec(name="silero", version="1.0.0", licence="MIT", min_ram_gb=1, kind="vad"),
+}
+
+# DeepFilterNet3 ONNX export (dual MIT/Apache-2.0 upstream; recorded here as MIT).
+DENOISE_MODELS: dict[str, ModelSpec] = {
+    "deepfilternet3": ModelSpec(name="deepfilternet3", version="1.0.0", licence="MIT", min_ram_gb=1, kind="denoise"),
+}
+
+# Two separate installable packages, since model_registry rows are one-model-per-row:
+# pyannote segmentation-3.0 (sherpa-onnx's own ungated MIT ONNX conversion) and the
+# 3D-Speaker ERes2Net speaker-embedding model (Apache-2.0).
+DIARIZATION_MODELS: dict[str, ModelSpec] = {
+    "pyannote-segmentation": ModelSpec(
+        name="pyannote-segmentation", version="1.0.0", licence="MIT", min_ram_gb=1, kind="diarization"
+    ),
+    "3dspeaker-embedding": ModelSpec(
+        name="3dspeaker-embedding", version="1.0.0", licence="Apache-2.0", min_ram_gb=1, kind="diarization"
+    ),
 }
 
 
