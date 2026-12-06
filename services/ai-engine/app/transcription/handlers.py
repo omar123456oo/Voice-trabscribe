@@ -57,13 +57,15 @@ def make_transcribe_handler(whisper_factory: WhisperFactory) -> Handler:
             if rec is None:
                 raise EngineError("NOT_FOUND", "Recording not found")
             model = ModelRegistryRepo(s).get(model_id)  # raises NOT_FOUND
+            if model.kind != "asr":
+                raise EngineError(
+                    "INVALID_PARAMS", "Choose a transcription (Whisper) model, not a " + model.kind + " model"
+                )
             original_rel = rec.original_path
             duration_ms = rec.duration_ms or 0
             model_path = model.path
 
-            existing = list(
-                s.scalars(select(TranscriptSegment).where(TranscriptSegment.recording_id == recording_id))
-            )
+            existing = list(s.scalars(select(TranscriptSegment).where(TranscriptSegment.recording_id == recording_id)))
 
         if existing and not replace:
             edited = sum(1 for seg in existing if seg.is_user_modified)

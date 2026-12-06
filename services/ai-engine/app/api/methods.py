@@ -193,7 +193,8 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
         replace = _optional_bool(p, "replace", False)
         with session_scope(ctx.db) as s:
             recording = RecordingsRepo(s).get(recording_id)  # raises NOT_FOUND
-            ModelRegistryRepo(s).get(model_id)  # raises NOT_FOUND
+            if ModelRegistryRepo(s).get(model_id).kind != "asr":  # get raises NOT_FOUND
+                raise InvalidParams("Choose a transcription (Whisper) model")
             project_id = recording.project_id
             # Refuse here, at the RPC the renderer actually awaits, not only in the background job
             # (handlers.py keeps its own check too, as a race guard): the UI's replace-confirmation

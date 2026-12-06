@@ -251,7 +251,7 @@ export class ProjectDetailComponent {
     const r = this.selected();
     if (!r || !this.playable(r) || this.transcribing(r)) return;
     await this.run(async () => {
-      const models = (await this.ipc.invoke('models:list', {})).filter((m) => m.status !== 'invalid');
+      const models = (await this.ipc.invoke('models:list', {})).filter((m) => m.kind === 'asr' && m.status !== 'invalid');
       const ref = this.dialog.open<TranscribeDialogComponent, TranscribeData, TranscribeResult>(TranscribeDialogComponent, {
         data: {
           title: this.i18n.t('transcription.dialog.title'),
