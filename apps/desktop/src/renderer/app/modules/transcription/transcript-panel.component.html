@@ -5,10 +5,34 @@
 } @else if (sorted().length === 0) {
   <p class="muted" data-testid="transcript-empty">{{ i18n.t('transcript.empty') }}</p>
 } @else {
+  @if (activeSpeakers().length && !readOnly()) {
+    <div class="split-bar">
+      <span class="muted">{{ i18n.t('transcript.selected', { n: selection().size }) }}</span>
+      <button type="button" class="btn btn--quiet btn--sm" [disabled]="!splitSpeaker()" (click)="split()" data-testid="split-speaker">
+        {{ i18n.t('transcript.split') }}
+      </button>
+    </div>
+  }
   <ol class="segments" data-testid="transcript-segments">
     @for (s of sorted(); track s.id) {
       <li class="segment" [class.active]="activeId() === s.id" [attr.data-segment]="s.id" (click)="select(s)">
         <div class="segment__meta">
+          @if (activeSpeakers().length) {
+            @if (!readOnly()) {
+              <input type="checkbox" [checked]="selection().has(s.id)" (click)="$event.stopPropagation()"
+                (change)="toggleSelected(s.id, $any($event.target).checked)" [attr.aria-label]="i18n.t('transcript.select')"
+                data-testid="segment-select" [attr.data-segment]="s.id" />
+            }
+            <select class="segment__speaker" [disabled]="readOnly()" (click)="$event.stopPropagation()"
+              (change)="reassign(s, $any($event.target).value)" [attr.aria-label]="i18n.t('transcript.speaker')"
+              data-testid="segment-speaker" [attr.data-segment]="s.id">
+              @if (!s.speakerId) { <option value="" selected>{{ i18n.t('speakers.role.unknown') }}</option> }
+              @for (sp of activeSpeakers(); track sp.id) {
+                <option [value]="sp.id" [selected]="sp.id === ownerId(s)">{{ speakerLabel(sp) }}</option>
+              }
+            </select>
+            @if (s.isOverlap) { <span class="segment__edited">{{ i18n.t('transcript.overlap') }}</span> }
+          }
           <span class="segment__time" dir="ltr">{{ time(s.startMs) }}</span>
           @if (s.isUserModified) {
             <span class="segment__edited">{{ i18n.t('transcript.edited') }}</span>

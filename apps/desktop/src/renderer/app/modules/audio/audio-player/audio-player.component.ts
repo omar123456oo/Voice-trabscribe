@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import type { RecordingDto } from '@ovi/shared-contracts';
 import { formatTime } from '../../../core/format';
 import { TranslationService } from '../../../core/i18n/translation.service';
@@ -8,7 +8,7 @@ import { WaveformComponent } from '../../../shared/waveform.component';
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 export const SEEK_STEP_S = 5;
 
-/** Plays a recording's original file through the ovi-media protocol, with its waveform. */
+/** Plays a recording's original (or enhanced) file through the ovi-media protocol, with its waveform. */
 @Component({
   selector: 'ovi-audio-player',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,6 +22,11 @@ export class AudioPlayerComponent {
   private readonly ipc = inject(IpcService);
 
   readonly recording = input.required<RecordingDto>();
+  /** Which file to play. Switching keeps the playback position (A/B comparison). */
+  readonly variant = input<'original' | 'enhanced'>('original');
+  /** Position (and play state) to restore once the newly selected variant has loaded. */
+  private pending: { s: number; play: boolean } | null = null;
+  private lastSrcRecording = '';
 
   protected readonly audio = viewChild.required<ElementRef<HTMLAudioElement>>('audio');
   protected readonly peaks = signal<number[]>([]);
@@ -32,7 +37,7 @@ export class AudioPlayerComponent {
   protected readonly loadError = signal(false);
   protected readonly speeds = SPEEDS;
 
-  protected readonly src = computed(() => `ovi-media://recording/${this.recording().id}/original`);
+  protected readonly src = computed(() => `ovi-media://recording/${this.recording().id}/${this.variant()}`);
   protected readonly totalS = computed(() => this.durationS() || (this.recording().durationMs ?? 0) / 1000);
   protected readonly progress = computed(() => (this.totalS() > 0 ? Math.min(1, this.currentS() / this.totalS()) : 0));
   protected readonly current = computed(() => formatTime(this.currentS() * 1000));
@@ -41,6 +46,19 @@ export class AudioPlayerComponent {
   readonly currentTimeMs = computed(() => this.currentS() * 1000);
 
   constructor() {
+    effect(() => {
+      const id = this.recording().id;
+      this.variant();
+      untracked(() => {
+        if (id === this.lastSrcRecording) {
+          const a = this.audio().nativeElement;
+          this.pending = { s: this.currentS(), play: !a.paused };
+        } else {
+          this.pending = null;
+        }
+        this.lastSrcRecording = id;
+      });
+    });
     effect(() => {
       const id = this.recording().id;
       this.peaks.set([]);
@@ -96,6 +114,12 @@ export class AudioPlayerComponent {
     const d = this.audio().nativeElement.duration;
     if (Number.isFinite(d)) this.durationS.set(d);
     this.audio().nativeElement.playbackRate = this.speed();
+    const p = this.pending;
+    this.pending = null;
+    if (p) {
+      this.seekTo(p.s);
+      if (p.play) void this.audio().nativeElement.play().catch(() => this.loadError.set(true));
+    }
   }
 
   protected onTime(): void {

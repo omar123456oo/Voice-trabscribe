@@ -1,0 +1,78 @@
+@if (error()) {
+  <p class="err" role="note">{{ error() }}</p>
+} @else if (speakers() === null) {
+  <p class="muted">{{ i18n.t('transcript.loading') }}</p>
+} @else if (speakers()!.length === 0) {
+  <p class="muted" data-testid="speakers-empty">{{ i18n.t('speakers.empty') }}</p>
+} @else {
+  <div class="head">
+    <h2>{{ i18n.t('speakers.title') }}</h2>
+    <button type="button" class="btn btn--quiet btn--sm" (click)="suggest()" [disabled]="busy() || readOnly()" data-testid="suggest-roles">
+      <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>{{ i18n.t('speakers.suggest') }}
+    </button>
+  </div>
+  <p class="hint">{{ i18n.t('speakers.placeholderNote') }}</p>
+  <table class="data-table" data-testid="speakers-table">
+    <thead>
+      <tr>
+        <th>{{ i18n.t('speakers.name') }}</th>
+        <th>{{ i18n.t('speakers.roleHeader') }}</th>
+        <th>{{ i18n.t('speakers.mergeInto') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (sp of active(); track sp.id) {
+        @let a = role(sp);
+        <tr [attr.data-speaker]="sp.id">
+          <td>
+            <input class="text-input" dir="auto" [value]="sp.displayName ?? ''" [placeholder]="name(sp)" [readOnly]="readOnly()"
+              (blur)="rename(sp, $any($event.target).value)" (keydown.enter)="$any($event.target).blur()"
+              [attr.aria-label]="i18n.t('speakers.name')" data-testid="speaker-name" />
+          </td>
+          <td class="role">
+            @if (a) {
+              <span class="chip" [class.chip--warn]="!a.isConfirmed" data-testid="speaker-role">
+                {{ roleLabel(a) }}
+                @if (!a.isConfirmed) { · {{ i18n.t('speakers.unconfirmed') }} }
+              </span>
+              @if (!a.isConfirmed) {
+                <button type="button" class="btn btn--quiet btn--sm" (click)="confirm(a)" [disabled]="busy() || readOnly()"
+                  data-testid="confirm-role">{{ i18n.t('speakers.confirm') }}</button>
+              }
+            }
+            <select class="text-input" (change)="setRole(sp, $any($event.target).value); $any($event.target).value = ''"
+              [disabled]="busy() || readOnly()" [attr.aria-label]="i18n.t('speakers.setRole')" data-testid="set-role">
+              <option value="">{{ i18n.t('speakers.setRole') }}</option>
+              @for (r of roleOptions; track r) {
+                <option [value]="r">{{ i18n.t('speakers.role.' + r) }}</option>
+              }
+            </select>
+          </td>
+          <td>
+            <select class="text-input" (change)="merge(sp, $any($event.target).value)" [disabled]="busy() || readOnly() || active().length < 2"
+              [attr.aria-label]="i18n.t('speakers.mergeInto')" data-testid="merge-into">
+              <option value="">—</option>
+              @for (o of active(); track o.id) {
+                @if (o.id !== sp.id) {
+                  <option [value]="o.id">{{ name(o) }}</option>
+                }
+              }
+            </select>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  @if (merged().length) {
+    <ul class="merged" data-testid="merged-speakers">
+      @for (sp of merged(); track sp.id) {
+        <li>
+          {{ i18n.t('speakers.mergedInto', { name: name(sp), target: target(sp) ? name(target(sp)!) : '?' }) }}
+          @if (roleConflict(sp)) {
+            <span class="conflict" data-testid="role-conflict">{{ i18n.t('speakers.roleConflict', { role: roleLabel(role(sp)!) }) }}</span>
+          }
+        </li>
+      }
+    </ul>
+  }
+}

@@ -71,14 +71,33 @@
     @if (selected(); as s) {
       <div class="player-wrap">
         <p class="now" dir="auto">{{ s.fileName }}</p>
-        <ovi-audio-player [recording]="s" data-testid="player" />
-        <button type="button" class="btn btn--primary" [disabled]="!playable(s) || transcribing(s)" (click)="transcribe()" data-testid="transcribe">
-          <span class="material-symbols-outlined" aria-hidden="true">graphic_eq</span>{{ i18n.t('transcription.transcribe') }}
-        </button>
+        <ovi-audio-player [recording]="s" [variant]="s.hasEnhancedAudio ? variant() : 'original'" data-testid="player" />
+        <div class="rec-actions">
+          <button type="button" class="btn btn--primary" [disabled]="!playable(s) || transcribing(s)" (click)="transcribe()" data-testid="transcribe">
+            <span class="material-symbols-outlined" aria-hidden="true">graphic_eq</span>{{ i18n.t('transcription.transcribe') }}
+          </button>
+          <button type="button" class="btn btn--quiet" [disabled]="!playable(s) || busyWith(s, 'enhance')" (click)="enhance()" data-testid="enhance">
+            <span class="material-symbols-outlined" aria-hidden="true">noise_control_off</span>{{ i18n.t('enhance.button') }}
+          </button>
+          <button type="button" class="btn btn--quiet" [disabled]="s.status !== 'processed' || busyWith(s, 'diarize') || transcribing(s)"
+            (click)="diarize()" data-testid="diarize">
+            <span class="material-symbols-outlined" aria-hidden="true">record_voice_over</span>{{ i18n.t('speakers.detect') }}
+          </button>
+          <div class="segmented" role="group" [attr.aria-label]="i18n.t('enhance.compare')" data-testid="ab-toggle">
+            <button type="button" [attr.aria-pressed]="variant() === 'original' || !s.hasEnhancedAudio" (click)="variant.set('original')"
+              data-testid="ab-original">{{ i18n.t('enhance.original') }}</button>
+            <button type="button" [attr.aria-pressed]="variant() === 'enhanced' && !!s.hasEnhancedAudio" [disabled]="!s.hasEnhancedAudio"
+              (click)="variant.set('enhanced')" data-testid="ab-enhanced">{{ i18n.t('enhance.enhanced') }}</button>
+          </div>
+        </div>
         @if (s.status === 'processed') {
+          <section class="panel speakers-wrap">
+            <ovi-speakers-panel [recordingId]="s.id" [refreshKey]="speakerKey()" [readOnly]="busyWith(s, 'diarize') || transcribing(s)"
+              (changed)="speakerRev.set(speakerRev() + 1)" data-testid="speakers-panel" />
+          </section>
           <ovi-transcript-panel [recordingId]="s.id" [currentTimeMs]="player()?.currentTimeMs() ?? 0"
-            [refreshKey]="finishedKey()" [readOnly]="transcribing(s)"
-            (seekTo)="player()?.seekTo($event / 1000)" data-testid="transcript" />
+            [refreshKey]="speakerKey()" [readOnly]="transcribing(s) || busyWith(s, 'diarize')"
+            (seekTo)="player()?.seekTo($event / 1000)" (speakersChanged)="speakerRev.set(speakerRev() + 1)" data-testid="transcript" />
         }
       </div>
     }

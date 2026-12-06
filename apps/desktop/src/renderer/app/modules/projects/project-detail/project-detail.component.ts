@@ -14,6 +14,8 @@ import { NotificationService } from '../../../core/notification.service';
 import { ConfirmDialogComponent, type ConfirmData } from '../../../shared/confirm-dialog.component';
 import { StateMessageComponent } from '../../../shared/state-message.component';
 import { AudioPlayerComponent } from '../../audio/audio-player/audio-player.component';
+import { EnhanceDialogComponent, type EnhanceData, type EnhanceIntensity } from '../../audio/enhance-dialog.component';
+import { SpeakersPanelComponent } from '../../speakers/speakers-panel.component';
 import { JobListComponent } from '../../jobs/job-list.component';
 import { TranscribeDialogComponent, type TranscribeData, type TranscribeResult } from '../../transcription/transcribe-dialog.component';
 import { TranscriptPanelComponent } from '../../transcription/transcript-panel.component';
@@ -24,7 +26,7 @@ type Tab = 'recordings' | 'history';
 @Component({
   selector: 'ovi-project-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, StateMessageComponent, AudioPlayerComponent, JobListComponent, TranscriptPanelComponent],
+  imports: [RouterLink, StateMessageComponent, AudioPlayerComponent, JobListComponent, TranscriptPanelComponent, SpeakersPanelComponent],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
 })
@@ -58,6 +60,10 @@ export class ProjectDetailComponent {
       .map((j) => j.id)
       .join(','),
   );
+  /** Bumped when speakers change in one panel so the other reloads. */
+  protected readonly speakerRev = signal(0);
+  protected readonly speakerKey = computed(() => `${this.finishedKey()}#${this.speakerRev()}`);
+  protected readonly variant = signal<'original' | 'enhanced'>('original');
   private readonly locale = computed(() => (this.i18n.lang() === 'ar' ? 'ar' : 'en-GB'));
 
   constructor() {
@@ -109,8 +115,66 @@ export class ProjectDetailComponent {
       .some((j) => j.recordingId === r.id && j.jobType === 'transcribe' && (j.status === 'queued' || j.status === 'running'));
   }
 
+  /** True while a job of `type` for this recording is queued or running. */
+  protected busyWith(r: RecordingDto, type: 'enhance' | 'diarize'): boolean {
+    return this.jobsSvc
+      .jobs()
+      .some((j) => j.recordingId === r.id && j.jobType === type && (j.status === 'queued' || j.status === 'running'));
+  }
+
   protected select(r: RecordingDto): void {
-    if (this.playable(r)) this.selectedId.set(r.id);
+    if (!this.playable(r)) return;
+    if (r.id !== this.selectedId()) this.variant.set('original');
+    this.selectedId.set(r.id);
+  }
+
+  protected async enhance(): Promise<void> {
+    const r = this.selected();
+    if (!r || !this.playable(r) || this.busyWith(r, 'enhance')) return;
+    await this.run(async () => {
+      const ref = this.dialog.open<EnhanceDialogComponent, EnhanceData, EnhanceIntensity>(EnhanceDialogComponent, {
+        data: {
+          title: this.i18n.t('enhance.title'),
+          text: this.i18n.t('enhance.text'),
+          options: (['low', 'medium', 'high'] as const).map((value) => ({ value, label: this.i18n.t(`enhance.${value}`) })),
+          submitLabel: this.i18n.t('enhance.submit'),
+          cancelLabel: this.i18n.t('projects.create.cancel'),
+        },
+      });
+      const intensity = await firstValueFrom(ref.afterClosed());
+      if (!intensity) return;
+      this.jobsSvc.upsert(await this.ipc.invoke('audio:enhance', { recordingId: r.id, intensity }));
+      this.notify?.success(this.i18n.t('enhance.started'));
+    });
+  }
+
+  protected async diarize(replace = false): Promise<void> {
+    const r = this.selected();
+    if (!r || r.status !== 'processed' || this.busyWith(r, 'diarize')) return;
+    await this.run(async () => {
+      try {
+        this.jobsSvc.upsert(await this.ipc.invoke('diarization:start', { recordingId: r.id, ...(replace ? { replace: true } : {}) }));
+        this.notify?.success(this.i18n.t('speakers.started'));
+      } catch (e) {
+        if (!(e instanceof IpcError && e.code === 'ALREADY_DIARIZED')) throw e;
+        const n = (k: string) => (typeof e.data?.[k] === 'number' ? (e.data[k] as number) : 0);
+        const ref = this.dialog.open<ConfirmDialogComponent, ConfirmData, boolean>(ConfirmDialogComponent, {
+          data: {
+            title: this.i18n.t('speakers.replace.title'),
+            message: this.i18n.t('speakers.replace.message', {
+              roles: n('confirmedRoles'),
+              renamed: n('renamedSpeakers'),
+              merged: n('mergedSpeakers'),
+              reassigned: n('reassignedSegments'),
+            }),
+            confirmLabel: this.i18n.t('speakers.replace.confirm'),
+            cancelLabel: this.i18n.t('projects.create.cancel'),
+            danger: true,
+          },
+        });
+        if (await firstValueFrom(ref.afterClosed())) await this.diarize(true);
+      }
+    });
   }
 
   protected async rename(): Promise<void> {

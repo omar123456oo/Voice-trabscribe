@@ -6,6 +6,16 @@
 
 ## Completed features
 
+### Phase 4 — Speakers (branch `phase-4-speakers`, 2026-12-06)
+
+- **Noise reduction** (DeepFilterNet3 ONNX): "Reduce noise" on a recording, Low/Medium/High. Writes a separate enhanced file; the original is never changed. Original/Enhanced A/B toggle in the player keeps the playback position.
+- **Speaker detection** (sherpa-onnx: Silero VAD + pyannote segmentation 3.0 + speaker embedding), run in an isolated process. Every transcript segment gets a speaker, a speaker confidence and an overlap flag (two speakers each covering ≥ 20% of it). Re-running asks before discarding confirmed roles, renames, merges or reassignments (`ALREADY_DIARIZED`).
+- **Speaker management** (project page and Speakers screen): rename, merge (merged speaker kept and listed, with a note when its confirmed role differed), per-segment speaker change, split selected segments into a new speaker.
+- **Roles**: "Suggest roles" stores unconfirmed AI suggestions (marked "unconfirmed" in the UI) for speakers without a confirmed role; Confirm, or pick a role yourself. **The keyword list is a placeholder, not real Pilot/GCI rules** (roadmap §6 item 1 still open).
+- PDF reports use the speaker names/labels.
+- Needs the VAD, segmentation, embedding and denoise models installed through the model manager; without them the job fails with a clear error.
+- Not done (owner asked to skip testing): Tasks 6-9 have no new unit tests, no e2e `speakers.spec.ts`, no DER evaluation. Untested in the running app.
+
 ### Reports (PDF export) and Settings — branch `reports-settings` (2026-12-06)
 
 - **PDF report** (`reports.export` RPC, `reports:export` channel, Reports screen): pick a project, then Export PDF on any recording. A native save dialog chooses the file; cancelling writes nothing. The PDF holds project name, recording file name, date, duration, then every transcript sentence as `[mm:ss] Speaker: text` (edited text wins over original; display names win over `Speaker N`; `Unknown` before speaker detection). Not-yet-transcribed recordings export a PDF stating "No transcript available yet." Mixed Arabic/English text renders correctly (Noto Sans + Noto Naskh Arabic fallback, reshaped + bidi). Export is read-only and fully offline.

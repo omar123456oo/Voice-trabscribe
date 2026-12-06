@@ -1,0 +1,9 @@
+:host { display: block; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+h2 { margin: 0; font-size: 1rem; }
+.hint, .muted { color: var(--ovi-muted); font-size: 0.8125rem; margin: 4px 0 10px; }
+.err { color: var(--ovi-error); }
+.role { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chip--warn { color: var(--ovi-signal-ink); border-color: #ecd38a; background: #fdf6e3; }
+.merged { margin: 10px 0 0; padding-inline-start: 18px; color: var(--ovi-muted); font-size: 0.875rem; }
+.conflict { display: block; color: var(--ovi-error); }

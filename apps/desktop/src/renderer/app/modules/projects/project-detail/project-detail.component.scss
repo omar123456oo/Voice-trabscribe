@@ -23,3 +23,6 @@ tr.sel td { background: #fdf6e3; }
   &:focus-visible { outline: 2px solid var(--ovi-signal); outline-offset: 2px; }
 }
 .note { color: var(--ovi-signal-ink); font-size: 0.8125rem; margin-top: 2px; }
+
+.rec-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.speakers-wrap { padding: 14px 16px; margin: 12px 0; }

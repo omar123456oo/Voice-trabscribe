@@ -64,3 +64,6 @@
     outline: none;
   }
 }
+
+.split-bar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-bottom: 8px; }
+.segment__speaker { font: inherit; font-size: 0.8125rem; padding: 2px 6px; border: 1px solid var(--ovi-line-strong); border-radius: 4px; background: var(--ovi-surface); color: var(--ovi-ink); }
