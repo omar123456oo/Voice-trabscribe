@@ -90,6 +90,7 @@
 | Engine supervision | Ready detection, automatic restart (3 in 60 s), startup timeout, graceful shutdown, Retry in the UI |
 | Database | SQLite, 13 entities, Alembic migrations `0001`, `0002` run at every start |
 | User interface | Angular 20 shell, navigation, engine status, Arabic / English with right-to-left layout, dashboard with real figures |
+| User guide | In-app "User guide" screen: 12 sections, numbered steps, tips, English/Arabic screenshots from a real run (`apps/desktop/e2e/guide-capture.spec.ts`, `OVI_CAPTURE_GUIDE=1`) |
 
 ## In-progress features
 
@@ -109,6 +110,8 @@
 - If a project folder cannot be deleted (for example a file locked by another program on Windows), the project rows are still deleted and the folder is left; it is logged.
 - Interrupted jobs are not resumed automatically; the user imports again.
 - One job runs at a time.
+- A recording that mixes Arabic and English is transcribed in one detected language (Whisper detects once per file); with Automatic detection, the English parts of a mostly Arabic recording can come out translated into Arabic. Choose the language manually when one language dominates.
+- Topic summaries may be written in a different language from the transcript when segment language tags disagree; they are AI-generated and marked as such.
 - The `@angular/build:unit-test` builder used for renderer tests is marked experimental by Angular.
 - No owner-supplied recordings exist. Tests use generated tones and Chromium's fake microphone.
 - Pilot / GCI classification rules: the owner has no real document yet. Phase 4 will use a placeholder test-demo vocabulary/call-sign set (clearly marked as a demo, not real rules) so the classification feature can be built and tested; it is swapped for the real rules when the owner provides them.
