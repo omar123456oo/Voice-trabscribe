@@ -139,6 +139,7 @@ git commit -m "feat(engine): DeepFilterNet3 ONNX noise suppression module"
 - Create: `services/ai-engine/app/enhancement/handlers.py`
 - Modify: `services/ai-engine/app/audio/ffmpeg.py` (add `encode_pcm`)
 - Modify: `services/ai-engine/app/audio/storage.py` (add `enhanced_rel_path`)
+- Modify: `services/ai-engine/app/database/repositories/model_registry.py` (add `find_by_kind_and_name`)
 - Modify: `services/ai-engine/app/database/repositories/recordings.py` (`set_enhanced_path`, `"enhanced"` variant in `file_path`, `hasEnhancedAudio` in `recording_to_dto`)
 - Modify: `services/ai-engine/app/processing/registry.py` (register `"enhance"` job type)
 - Modify: `services/ai-engine/app/api/methods.py` (`audio.enhance` RPC)
@@ -148,7 +149,8 @@ git commit -m "feat(engine): DeepFilterNet3 ONNX noise suppression module"
 - Consumes: `denoiser.enhance(pcm, sample_rate, intensity, model_dir)` from Task 2; `decode_to_pcm(path, sample_rate)` from Phase 3's `app/transcription/whisper_engine.py`.
 - Produces: `storage.enhanced_rel_path(project_id: str, recording_id: str) -> str` → `"projects/<pid>/audio/derived/<rid>.enhanced.wav"`.
 - Produces: `ffmpeg.encode_pcm(pcm: np.ndarray, sample_rate: int, dest_path: Path) -> None` — pipes `f32le` mono PCM into FFmpeg via `popen_ffmpeg`'s stdin, writing a 16-bit PCM WAV at `dest_path`.
-- Produces: job type `"enhance"`, params `{"recordingId": id, "intensity": "low"|"medium"|"high"}`; handler `make_enhance_handler(denoiser_factory: Callable[[], DenoiserLike]) -> Handler`.
+- Produces: job type `"enhance"`, params `{"recordingId": id, "intensity": "low"|"medium"|"high"}`; handler `make_enhance_handler(enhance_fn: Callable[[np.ndarray, int, str, Path], np.ndarray] = denoiser.enhance) -> Handler` (defaults to Task 2's real function; tests inject a fake callable — no class/factory layer needed since, unlike Whisper's or the diarizer's heavy multi-call engine objects, `enhance_fn` is a single pure call per job).
+- Produces: `ModelRegistryRepo.find_by_kind_and_name(kind: str, name: str) -> ModelRegistryEntry | None` (new method, alongside the existing `find_by_path`) — the handler uses it to resolve the installed `"denoise"` model's directory by the catalog name from Task 1, raising `EngineError("MODEL_NOT_INSTALLED", ...)` if it returns `None`. Task 5 reuses this same method for its three diarization-family models.
 - Produces: RPC `audio.enhance(recordingId: str, intensity: str) -> JobDto` (submits the job; no replace-guard needed per Global Constraints — enhancement output is derived, not user-authored).
 
 - [ ] **Step 1: Write the failing test**
@@ -175,9 +177,9 @@ def test_enhance_handler_fails_clearly_on_corrupt_file(tmp_env):
 
 - [ ] **Step 2: Run test to verify it fails.**
 
-- [ ] **Step 3: Implement `ffmpeg.encode_pcm`, `storage.enhanced_rel_path`, `recordings.py`'s additions**, following the exact patterns of `decode_to_pcm`/`original_rel_path`/`recording_to_dto` already in the codebase.
+- [ ] **Step 3: Implement `ffmpeg.encode_pcm`, `storage.enhanced_rel_path`, `ModelRegistryRepo.find_by_kind_and_name`, `recordings.py`'s additions**, following the exact patterns of `decode_to_pcm`/`original_rel_path`/`find_by_path`/`recording_to_dto` already in the codebase.
 
-- [ ] **Step 4: Implement `make_enhance_handler`** in `app/enhancement/handlers.py`: decode original via `decode_to_pcm`, call `denoiser_factory().enhance(...)`, encode via `ffmpeg.encode_pcm` to `storage.enhanced_rel_path(...)`, then `recordings.set_enhanced_path(...)` inside the same `session_scope`. On any decode/encode failure, propagate the `EngineError` (no partial file left — write to a temp path and rename on success, mirroring `install_from_directory`'s atomic-rename pattern).
+- [ ] **Step 4: Implement `make_enhance_handler`** in `app/enhancement/handlers.py`: look up the installed `"denoise"` model via `ModelRegistryRepo.find_by_kind_and_name("denoise", <catalog name from Task 1>)`, raising `EngineError("MODEL_NOT_INSTALLED", ...)` if absent; decode original via `decode_to_pcm`; call `enhance_fn(pcm, sample_rate, intensity, model_dir)`; encode via `ffmpeg.encode_pcm` to `storage.enhanced_rel_path(...)`; then `recordings.set_enhanced_path(...)` inside the same `session_scope`. On any decode/encode failure, propagate the `EngineError` (no partial file left — write to a temp path and rename on success, mirroring `install_from_directory`'s atomic-rename pattern).
 
 - [ ] **Step 5: Wire `"enhance"` into `registry.py`'s `handlers`/`cleanups` dicts** and add `audio.enhance` to `methods.py` (`ctx.jobs.submit("enhance", project_id, {...}, recording_id=recording_id)`).
 
@@ -248,7 +250,7 @@ git commit -m "feat(engine): sherpa-onnx VAD + offline speaker diarization modul
 - Test: `services/ai-engine/tests/test_diarization_handler.py`, `services/ai-engine/tests/test_speakers_repo.py`
 
 **Interfaces:**
-- Consumes: `make_diarizer`/`DiarizerFactory`/`SpeakerTurn` from Task 4.
+- Consumes: `make_diarizer`/`DiarizerFactory`/`SpeakerTurn` from Task 4; `ModelRegistryRepo.find_by_kind_and_name` from Task 3.
 - Produces: `assign_segments(turns: list[SpeakerTurn], segments: list[TranscriptSegment]) -> None` (mutates `speaker_id`, `speaker_confidence`, `is_overlap` in place, per the Global Constraints overlap-fraction and ≥20%-double-coverage rules).
 - Produces: `SpeakersRepo.create_from_turns(recording_id: str, labels: set[str]) -> dict[str, Speaker]`, `.list(recording_id) -> list[Speaker]`, `.rename(speaker_id, display_name) -> Speaker`, `.merge(source_id, target_id) -> None`, `.reassign_segment(segment_id, speaker_id) -> None`, `.split(speaker_id: str, segment_ids: list[str]) -> Speaker` (creates a new `Speaker` row on the same recording with a fresh `label`, reassigns exactly the given `segment_ids` — which must all currently belong to `speaker_id` — to the new speaker's id, leaves every other segment of `speaker_id` untouched).
 - Produces: job type `"diarize"`, params `{"recordingId": id}`; RPC `diarization.start(recordingId) -> JobDto`, `speakers.list(recordingId) -> list[SpeakerDto]`, `speakers.rename(id, displayName) -> SpeakerDto`, `speakers.merge(sourceId, targetId) -> void`, `speakers.reassignSegment(segmentId, speakerId) -> void`, `speakers.split(speakerId, segmentIds) -> SpeakerDto`.
@@ -294,7 +296,7 @@ def test_split_moves_only_the_given_segments_to_a_new_speaker():
 
 - [ ] **Step 4: Implement `SpeakersRepo`** per the Interfaces block. `merge(source_id, target_id)`: update every `TranscriptSegment.speaker_id == source_id` to `target_id`, then set `source.is_merged_into = target_id`; never delete the source row; never touch either speaker's `SpeakerRoleAssignment` rows (Global Constraints ruling 3). `split(speaker_id, segment_ids)`: validate every id in `segment_ids` currently has `speaker_id == speaker_id` (raise `EngineError("INVALID_PARAMS", ...)` otherwise), create a new `Speaker` row on the same `recording_id` with a fresh `label` (e.g. next unused integer suffix) and no role assignment, then update only those segments' `speaker_id` to the new row's id.
 
-- [ ] **Step 5: Implement `make_diarize_handler(diarizer_factory)`**: decode original (or `enhanced_path` if set — diarization should run on the cleanest available audio) via `decode_to_pcm`, call `diarizer_factory(...).process(pcm)`, delete any existing `Speaker` rows for this recording first (full replace, same as transcription's `replace` path but unconditional since diarization has no user-edited content to lose), create new `Speaker` rows via `create_from_turns`, call `assign_segments` against the recording's existing `TranscriptSegment` rows, commit.
+- [ ] **Step 5: Implement `make_diarize_handler(diarizer_factory)`**: resolve the three installed models via `ModelRegistryRepo.find_by_kind_and_name("vad", <name>)`, `("diarization", "pyannote-segmentation")`, `("diarization", "3dspeaker-embedding")` (Task 1's catalog names), raising `EngineError("MODEL_NOT_INSTALLED", ...)` naming the first missing one; decode original (or `enhanced_path` if set — diarization should run on the cleanest available audio) via `decode_to_pcm`, call `diarizer_factory(vad_path, segmentation_path, embedding_path).process(pcm)`, delete any existing `Speaker` rows for this recording first (full replace, same as transcription's `replace` path but unconditional since diarization has no user-edited content to lose), create new `Speaker` rows via `create_from_turns`, call `assign_segments` against the recording's existing `TranscriptSegment` rows, commit.
 
 - [ ] **Step 6: Wire `"diarize"` into `registry.py`** and add the four RPC methods to `methods.py`.
 
