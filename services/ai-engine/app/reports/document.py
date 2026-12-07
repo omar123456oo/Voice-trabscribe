@@ -112,16 +112,35 @@ class ReportSpeaker:
     speaking_ms: int
 
 
+def _font(pdf: FPDF, style: str = "", size: float = 11.0) -> None:
+    """Select the Latin font and always write it to the page.
+
+    fpdf2 skips `set_font` when the font looks unchanged, but after a line drawn with the Arabic fallback
+    font the page's active font is the fallback one, so Latin text and digits on the next line were
+    written with no font at all (missing dates and numbers in Arabic reports).
+    """
+    pdf.font_family = ""
+    pdf.set_font(_LATIN_FONT_FAMILY, style=style, size=size)
+
+
 class _Doc(FPDF):
     def __init__(self, labels: dict, header_text: str, rtl: bool, size: float):
         super().__init__(orientation="P", unit="mm", format="A4")
         self.labels, self.header_text, self.rtl, self.base = labels, header_text, rtl, size
         self.show_chrome = False
+        # True while the current page is still empty (so the next section does not add a blank page).
+        self.fresh_page = False
+
+    def section_page(self) -> None:
+        if self.fresh_page:
+            self.fresh_page = False
+        else:
+            self.add_page()
 
     def header(self) -> None:
         if not self.show_chrome:
             return
-        self.set_font(_LATIN_FONT_FAMILY, size=self.base - 2)
+        _font(self, size=self.base - 2)
         self.set_text_color(110, 118, 128)
         self.cell(0, 6, _shape(self.header_text), align="R" if self.rtl else "L", new_x="LMARGIN", new_y="NEXT")
         self.set_draw_color(220, 225, 230)
@@ -133,7 +152,7 @@ class _Doc(FPDF):
         if not self.show_chrome:
             return
         self.set_y(-12)
-        self.set_font(_LATIN_FONT_FAMILY, size=self.base - 2)
+        _font(self, size=self.base - 2)
         self.set_text_color(110, 118, 128)
         text = self.labels["page"].format(n=self.page_no(), total="{nb}")
         self.cell(0, 6, _shape(text), align="C")
@@ -141,7 +160,7 @@ class _Doc(FPDF):
 
 
 def _p(pdf: _Doc, text: str, h: float, style: str = "", size: float | None = None) -> None:
-    pdf.set_font(_LATIN_FONT_FAMILY, style=style, size=size or pdf.base)
+    _font(pdf, style, size or pdf.base)
     pdf.multi_cell(0, h, _shape(text), align="R" if pdf.rtl else "L", new_x="LMARGIN", new_y="NEXT")
 
 
@@ -152,11 +171,12 @@ def _heading(pdf: _Doc, text: str, line: float, level: int = 0) -> None:
 
 
 def _render_toc(pdf: _Doc, outline) -> None:
-    pdf.set_font(_LATIN_FONT_FAMILY, style="B", size=pdf.base + 4)
+    _font(pdf, "B", pdf.base + 4)
+    pdf.set_x(pdf.l_margin)  # the placeholder can leave x at the right edge, which cut the title off
     pdf.cell(0, 10, _shape(pdf.labels["contents"]), align="R" if pdf.rtl else "L", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(2)
     for entry in outline:
-        pdf.set_font(_LATIN_FONT_FAMILY, size=pdf.base)
+        _font(pdf, size=pdf.base)
         indent = 6 * entry.level
         width = pdf.w - pdf.l_margin - pdf.r_margin - indent - 14
         if pdf.rtl:
@@ -214,9 +234,11 @@ def build_report(
     pdf.show_chrome = True
     pdf.add_page()
     pdf.insert_toc_placeholder(_render_toc, pages=1)
+    # The placeholder already moved to a new, empty page: the first section starts on it.
+    pdf.fresh_page = True
 
     if report_type == "C":
-        pdf.add_page()
+        pdf.section_page()
         _heading(pdf, labels["speakers"], line)
         if not speakers:
             _p(pdf, labels["noSpeakers"], line)
@@ -233,7 +255,7 @@ def build_report(
             pdf.ln(1)
 
     if report_type in ("B", "C"):
-        pdf.add_page()
+        pdf.section_page()
         _heading(pdf, labels["topics"], line)
         if not topics:
             _p(pdf, labels["noTopics"], line)
@@ -253,7 +275,7 @@ def build_report(
             pdf.ln(2)
 
     if report_type in ("A", "C"):
-        pdf.add_page()
+        pdf.section_page()
         _heading(pdf, labels["transcript"], line)
         if not segments:
             _p(pdf, labels["noTranscript"], line)

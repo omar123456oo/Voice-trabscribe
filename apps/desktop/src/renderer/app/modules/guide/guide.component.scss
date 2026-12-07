@@ -151,3 +151,18 @@ h2 .material-symbols-outlined {
     position: static;
   }
 }
+
+.faq {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  max-width: 80ch;
+}
+.faq dt {
+  font-weight: 600;
+  margin-top: 10px;
+}
+.faq dd {
+  margin: 0;
+  color: var(--ovi-muted);
+}

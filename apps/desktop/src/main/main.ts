@@ -102,6 +102,8 @@ function registerMediaProtocol(): void {
 }
 
 function createWindow(): void {
+  // Development/automation only: keep the window off screen (screenshots still render). Ignored when packaged.
+  const hidden = !app.isPackaged && process.env.OVI_HIDE_WINDOW === '1';
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -117,11 +119,19 @@ function createWindow(): void {
       sandbox: true,
       webSecurity: true,
       spellcheck: false,
+      backgroundThrottling: !hidden,
+      offscreen: hidden,
       devTools: !app.isPackaged || process.env.OVI_DEVTOOLS === '1',
     },
   });
   applySecurity(session.defaultSession, mainWindow, (m) => log.warn(m));
-  mainWindow.once('ready-to-show', () => mainWindow?.show());
+  if (!hidden) mainWindow.once('ready-to-show', () => mainWindow?.show());
+  else {
+    // Keep the off-screen page producing frames (animations, layout checks, screenshots).
+    mainWindow.webContents.on('paint', () => undefined);
+    mainWindow.webContents.setFrameRate(30);
+    mainWindow.webContents.startPainting();
+  }
   mainWindow.on('closed', () => (mainWindow = null));
   if (process.env.OVI_DEVTOOLS === '1') mainWindow.webContents.openDevTools({ mode: 'detach' });
   void mainWindow.loadURL(`${APP_ORIGIN}/index.html`);

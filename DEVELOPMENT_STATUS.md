@@ -150,6 +150,18 @@ End-to-end coverage added in Phase 3: create a project, import an audio fixture 
 
 End-to-end coverage added in Phase 2: import of WAV / MP3 / M4A / FLAC with exact durations and byte-identical read-only originals; refusal of a fake file; live recording 3 s + pause + 2 s = 5 s; recovery and playback after the app is killed during recording; cancel of a queued import; rename, search, archive, delete; export and restore; playback over `ovi-media://`; refusal of media URLs that are not recordings.
 
+## Real main-flow test (2026-12-07, Linux, real engine and models)
+
+`apps/desktop/e2e/main-flow.spec.ts` (runs with `OVI_REAL_FLOW=1`, window off screen): speech in, Transcribe pressed, PDF exported, PDF text compared with what was said (FLEURS test clips, CC-BY-4.0, whisper-small, automatic language):
+
+| Flow | Words of the speech found in the PDF |
+|---|---|
+| Upload English audio → Transcribe → PDF | 97% |
+| Upload Arabic audio → Transcribe → PDF | 87% |
+| Record English from the microphone (speech file as fake microphone) → Transcribe → PDF | 97% |
+
+Fixed while testing: Arabic reports lost Latin text and digits on lines after an all-Arabic line (fpdf2 font state), a blank page after the table of contents, and a cut-off "Contents" title.
+
 ## Next development actions
 
 1. Owner review of Phase 3 (`npm run dev`: install a small model, import or record audio, transcribe it, edit a segment).

@@ -133,6 +133,11 @@ def _register_fonts(pdf: FPDF) -> None:
 
 
 def _line(pdf: FPDF, text: str, height: float = _LINE_HEIGHT_MM) -> None:
+    # Re-select the font every line: after an Arabic (fallback-font) line fpdf2 would otherwise
+    # write the next line's Latin text and digits with no font.
+    family, style, size = pdf.font_family, pdf.font_style, pdf.font_size_pt
+    pdf.font_family = ""
+    pdf.set_font(family, style=style, size=size)
     pdf.multi_cell(0, height, _shape(text), new_x="LMARGIN", new_y="NEXT")
 
 

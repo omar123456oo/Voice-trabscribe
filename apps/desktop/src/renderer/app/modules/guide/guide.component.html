@@ -1,25 +1,19 @@
 <header class="page-head">
   <div>
-    <h1>{{ i18n.t("guide.title") }}</h1>
-    <p class="lead">{{ i18n.t("guide.lead") }}</p>
+    <h1>{{ i18n.t('guide.title') }}</h1>
+    <p class="lead">{{ i18n.t('guide.lead') }}</p>
   </div>
 </header>
 
 <div class="layout">
-  <nav
-    class="toc panel"
-    [attr.aria-label]="i18n.t('guide.contents')"
-    data-testid="guide-toc"
-  >
-    <p class="toc__title">{{ i18n.t("guide.contents") }}</p>
+  <nav class="toc panel" [attr.aria-label]="i18n.t('guide.contents')" data-testid="guide-toc">
+    <p class="toc__title">{{ i18n.t('guide.contents') }}</p>
     <ol>
       @for (s of sections; track s.id; let i = $index) {
         <li>
           <button type="button" (click)="go(s.id)">
-            <span class="material-symbols-outlined" aria-hidden="true">{{
-              s.icon
-            }}</span>
-            <span>{{ i + 1 }}. {{ i18n.t("guide." + s.id + ".title") }}</span>
+            <span class="material-symbols-outlined" aria-hidden="true">{{ s.icon }}</span>
+            <span>{{ i + 1 }}. {{ i18n.t('guide.' + s.id + '.title') }}</span>
           </button>
         </li>
       }
@@ -28,46 +22,47 @@
 
   <div class="content">
     @for (s of sections; track s.id; let i = $index) {
-      <section
-        class="panel section"
-        [id]="'guide-' + s.id"
-        [attr.data-testid]="'guide-' + s.id"
-      >
+      <section class="panel section" [id]="'guide-' + s.id" [attr.data-testid]="'guide-' + s.id">
         <h2>
-          <span class="material-symbols-outlined" aria-hidden="true">{{
-            s.icon
-          }}</span>
-          {{ i + 1 }}. {{ i18n.t("guide." + s.id + ".title") }}
+          <span class="material-symbols-outlined" aria-hidden="true">{{ s.icon }}</span>
+          {{ i + 1 }}. {{ i18n.t('guide.' + s.id + '.title') }}
         </h2>
-        <p class="intro">{{ i18n.t("guide." + s.id + ".intro") }}</p>
-        <ol class="steps">
-          @for (k of stepKeys(s); track k) {
-            <li>{{ i18n.t(k) }}</li>
-          }
-        </ol>
+        <p class="intro">{{ i18n.t('guide.' + s.id + '.intro') }}</p>
+        @if (s.steps) {
+          <ol class="steps">
+            @for (k of stepKeys(s); track k) {
+              <li>{{ i18n.t(k) }}</li>
+            }
+          </ol>
+        }
+        @if (s.faq) {
+          <dl class="faq">
+            @for (f of faqKeys(s); track f.q) {
+              <dt>{{ i18n.t(f.q) }}</dt>
+              <dd>{{ i18n.t(f.a) }}</dd>
+            }
+          </dl>
+        }
         @if (s.tip) {
           <p class="tip">
-            <span class="material-symbols-outlined" aria-hidden="true"
-              >lightbulb</span
-            >{{ i18n.t("guide." + s.id + ".tip") }}
+            <span class="material-symbols-outlined" aria-hidden="true">lightbulb</span
+            >{{ i18n.t('guide.' + s.id + '.tip') }}
           </p>
         }
-        <div class="shots">
-          @for (img of s.images; track img) {
-            <button
-              type="button"
-              class="shot"
-              (click)="zoomed.set(src(img))"
-              [attr.aria-label]="i18n.t('guide.enlarge')"
-            >
-              <img
-                [src]="src(img)"
-                [alt]="i18n.t('guide.' + s.id + '.title')"
-                loading="lazy"
-              />
-            </button>
-          }
-        </div>
+        @if (s.images.length) {
+          <div class="shots">
+            @for (img of s.images; track img) {
+              <button
+                type="button"
+                class="shot"
+                (click)="zoomed.set(src(img))"
+                [attr.aria-label]="i18n.t('guide.enlarge')"
+              >
+                <img [src]="src(img)" [alt]="i18n.t('guide.' + s.id + '.title')" loading="lazy" />
+              </button>
+            }
+          </div>
+        }
       </section>
     }
   </div>
@@ -83,12 +78,7 @@
     tabindex="-1"
   >
     <img [src]="z" alt="" />
-    <button
-      type="button"
-      class="zoom__close"
-      (click)="zoomed.set(null)"
-      [attr.aria-label]="i18n.t('guide.close')"
-    >
+    <button type="button" class="zoom__close" (click)="zoomed.set(null)" [attr.aria-label]="i18n.t('guide.close')">
       <span class="material-symbols-outlined" aria-hidden="true">close</span>
     </button>
   </div>
