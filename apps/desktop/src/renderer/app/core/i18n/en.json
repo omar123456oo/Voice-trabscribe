@@ -397,7 +397,7 @@
   "guide.reports.step2": "Choose the report: A verbatim transcript, B topic summaries, or C comprehensive (speakers, topics and transcript).",
   "guide.reports.step3": "Choose the layout (Standard, Compact, Large print) and the report language.",
   "guide.reports.step4": "Press Export PDF on the recording and choose where to save the file.",
-  "guide.reports.step5": "Every report has a cover page, contents and page numbers, and supports mixed Arabic and English.",
+  "guide.reports.step5": "Report A starts the text on the first page. Reports B and C have a cover page and contents. All reports have page numbers and support mixed Arabic and English.",
   "guide.jobs.title": "Processing tasks",
   "guide.jobs.intro": "The Processing screen shows every task: import, transcription, noise reduction, speakers, topics.",
   "guide.jobs.step1": "Open Processing to see running, completed and failed tasks.",

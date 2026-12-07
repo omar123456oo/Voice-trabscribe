@@ -189,6 +189,30 @@ def _render_toc(pdf: _Doc, outline) -> None:
         pdf.ln(6.5)
 
 
+_SENTENCE_END = (".", "?", "!", "؟", "…", "۔")
+
+
+def _sentences(segments: list[ReportSegment]) -> list[tuple[int, str, str]]:
+    """Join transcript segments that the speech model cut mid-sentence.
+
+    Consecutive segments of the same speaker are merged until one ends a sentence; each line keeps the
+    start time of its first segment. Text is not changed, only joined.
+    """
+    out: list[tuple[int, str, str]] = []
+    open_line = False
+    for seg in segments:
+        text = seg.text.strip()
+        if not text:
+            continue
+        if out and open_line and out[-1][1] == seg.speaker_label:
+            start, speaker, prev = out[-1]
+            out[-1] = (start, speaker, f"{prev} {text}")
+        else:
+            out.append((seg.start_ms, seg.speaker_label, text))
+        open_line = not text.endswith(_SENTENCE_END)
+    return out
+
+
 def build_report(
     meta: ReportMeta,
     report_type: str,
@@ -211,11 +235,14 @@ def build_report(
     pdf.alias_nb_pages()
     _register_fonts(pdf)
 
-    # Cover
+    # Report A is what most people want (speech -> written text): its details and the transcript start
+    # on page 1. B and C get a cover page and a table of contents.
+    compact = report_type == "A"
     pdf.add_page()
-    pdf.ln(50)
-    _p(pdf, labels[report_type], 12, "B", tpl["size"] + 12)
-    pdf.ln(8)
+    if not compact:
+        pdf.ln(50)
+    _p(pdf, labels[report_type], 12, "B", tpl["size"] + (8 if compact else 12))
+    pdf.ln(4 if compact else 8)
     when = (generated_at or datetime.now(UTC)).strftime("%Y-%m-%d %H:%M UTC")
     for key, value in (
         ("project", meta.project_name),
@@ -224,18 +251,22 @@ def build_report(
         ("duration", format_duration(meta.duration_ms)),
         ("generated", when),
     ):
-        _p(pdf, f"{labels[key]}: {value}", line + 1)
-    pdf.ln(10)
+        _p(pdf, f"{labels[key]}: {value}", line + (0 if compact else 1))
+    pdf.ln(4 if compact else 10)
     pdf.set_text_color(110, 118, 128)
     _p(pdf, labels["offline"], line, size=tpl["size"] - 1)
     pdf.set_text_color(0, 0, 0)
 
-    # Contents (filled in at the end by fpdf2)
     pdf.show_chrome = True
-    pdf.add_page()
-    pdf.insert_toc_placeholder(_render_toc, pages=1)
-    # The placeholder already moved to a new, empty page: the first section starts on it.
-    pdf.fresh_page = True
+    if compact:
+        pdf.ln(6)
+        pdf.fresh_page = True
+    else:
+        # Contents (filled in at the end by fpdf2)
+        pdf.add_page()
+        pdf.insert_toc_placeholder(_render_toc, pages=1)
+        # The placeholder already moved to a new, empty page: the first section starts on it.
+        pdf.fresh_page = True
 
     if report_type == "C":
         pdf.section_page()
@@ -279,7 +310,11 @@ def build_report(
         _heading(pdf, labels["transcript"], line)
         if not segments:
             _p(pdf, labels["noTranscript"], line)
-        for seg in segments:
-            _p(pdf, f"[{format_timestamp(seg.start_ms)}] {seg.speaker_label}: {seg.text}", line)
+        # With a single speaker label (speaker detection not run) the label adds nothing on every line.
+        show_speaker = len({seg.speaker_label for seg in segments}) > 1
+        for start_ms, speaker, text in _sentences(segments):
+            who = f"{speaker}: " if show_speaker else ""
+            _p(pdf, f"[{format_timestamp(start_ms)}] {who}{text}", line)
+            pdf.ln(1)
 
     return bytes(pdf.output())
