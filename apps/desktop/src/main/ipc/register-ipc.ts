@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   audioCandidateSchema,
+  brandingSchema,
   ENGINE_METHOD,
   IPC_CHANNELS,
   MAIN_HANDLED_CHANNELS,
@@ -45,6 +46,7 @@ export interface MainDeps {
   pickReportDestination?: (defaultName: string) => Promise<string | null>;
   /** Open dialog for a backup; null when cancelled. */
   pickBackupFile?: () => Promise<string | null>;
+  pickReportLogo?: () => Promise<string | null>;
   /** Directory picker for a local model package; null when cancelled. */
   pickModelPackage?: () => Promise<string | null>;
 }
@@ -265,6 +267,12 @@ async function handle(
     const file = await deps.pickBackupFile();
     if (!file) return { ok: true, data: null };
     return callEngine(engine, channel, 'projects.restore', { archivePath: file }, jobSchema, log);
+  }
+  if (channel === 'branding:pick-report-logo' && deps?.pickReportLogo) {
+    if (engine.status().state !== 'ready') return fail('ENGINE_UNAVAILABLE', 'The AI engine is not running');
+    const file = await deps.pickReportLogo();
+    if (!file) return { ok: true, data: null };
+    return callEngine(engine, channel, 'branding.setReportLogo', { path: file }, brandingSchema, log);
   }
   if (channel === 'models:pick-package' && deps?.pickModelPackage) {
     return pickModelPackage(engine, deps, log);

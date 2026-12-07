@@ -66,6 +66,7 @@ def export_report(
     report_type: str = "A",
     template: str = "standard",
     language: str = "en",
+    user_logo: Path | None = None,
 ) -> dict:
     if report_type not in REPORT_TYPES:
         raise EngineError("INVALID_PARAMS", "reportType must be A, B or C")
@@ -145,7 +146,14 @@ def export_report(
             )
 
     data = build_report(
-        meta, report_type, report_segments, report_topics, report_speakers, template=template, language=language
+        meta,
+        report_type,
+        report_segments,
+        report_topics,
+        report_speakers,
+        template=template,
+        language=language,
+        user_logo=user_logo,
     )
     tmp = dest.with_name(f".{dest.name}.tmp-{uuid.uuid4().hex}")
     try:

@@ -50,7 +50,7 @@ export class GuideComponent {
     { id: 'jobs', icon: 'pending_actions', steps: 3, images: ['16-jobs'] },
     { id: 'live', icon: 'mic', steps: 4, images: ['17-live-recording'] },
     { id: 'backup', icon: 'inventory_2', steps: 5, images: ['25-project-backup', '26-projects-list'], tip: true },
-    { id: 'settings', icon: 'settings', steps: 3, images: ['18-settings'] },
+    { id: 'settings', icon: 'settings', steps: 4, images: ['18-settings'] },
     { id: 'shortcuts', icon: 'keyboard', steps: 5, images: [] },
     { id: 'faq', icon: 'help', steps: 0, images: [], faq: 7 },
   ];

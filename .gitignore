@@ -34,3 +34,6 @@ storage/**
 apps/desktop/out-tsc/
 vendor/
 *.AppImage
+
+# Portable copy (application + model packages), built locally
+Offline Voice Intelligence - Portable/

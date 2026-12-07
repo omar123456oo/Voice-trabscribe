@@ -35,6 +35,29 @@
     </div>
   </div>
 
+  <div class="row" data-testid="settings-report-logo">
+    <div class="row__text">
+      <h2>{{ i18n.t('settings.reportLogo') }}</h2>
+      <p class="hint">{{ i18n.t('settings.reportLogoHint') }}</p>
+    </div>
+    <div class="logo">
+      <img class="logo__app" src="assets/brand/logo.png" [alt]="i18n.t('app.name')" />
+      @if (reportLogo(); as logo) {
+        <img class="logo__user" [src]="logo" [alt]="i18n.t('settings.reportLogo')" data-testid="report-logo-preview" />
+      }
+      <button type="button" class="btn btn--quiet" (click)="chooseLogo()"
+        [disabled]="logoBusy() || engine.status().state !== 'ready'" data-testid="choose-report-logo">
+        <span class="material-symbols-outlined" aria-hidden="true">image</span>
+        {{ i18n.t(reportLogo() ? 'settings.reportLogoChange' : 'settings.reportLogoChoose') }}
+      </button>
+      @if (reportLogo()) {
+        <button type="button" class="btn btn--quiet" (click)="removeLogo()" [disabled]="logoBusy()" data-testid="remove-report-logo">
+          {{ i18n.t('settings.reportLogoRemove') }}
+        </button>
+      }
+    </div>
+  </div>
+
   <div class="row">
     <div class="row__text">
       <h2>{{ i18n.t('settings.privacy') }}</h2>

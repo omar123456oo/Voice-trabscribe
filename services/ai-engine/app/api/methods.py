@@ -28,6 +28,7 @@ from app.model_registry.install import install_from_directory
 from app.processing.jobs import JobManager
 from app.projects import archive
 from app.recording.live import LiveRecordings
+from app.reports import branding
 from app.reports.handlers import export_report
 from app.system import hardware
 from app.topics.handlers import already_analyzed
@@ -425,7 +426,17 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
             report_type=p.get("reportType", "A"),
             template=p.get("template", "standard"),
             language=p.get("language", "en"),
+            user_logo=branding.report_logo_path(ctx.data_dir),
         )
+
+    def branding_get(p: dict) -> dict:
+        return branding.get_branding(ctx.data_dir)
+
+    def branding_set_report_logo(p: dict) -> dict:
+        return branding.set_report_logo(ctx.data_dir, _required_str(p, "path", 4096))
+
+    def branding_remove_report_logo(p: dict) -> dict:
+        return branding.remove_report_logo(ctx.data_dir)
 
     def transcripts_list(p: dict) -> list[dict]:
         rid = _required_str(p, "recordingId", 36)
@@ -514,6 +525,9 @@ def register_methods(server: RpcServer, ctx: EngineContext) -> None:
     server.register("projects.list", projects_list)
     server.register("dashboard.stats", stats)
     server.register("reports.export", reports_export)
+    server.register("branding.get", branding_get)
+    server.register("branding.setReportLogo", branding_set_report_logo)
+    server.register("branding.removeReportLogo", branding_remove_report_logo)
     server.register("topics.analyze", topics_analyze)
     server.register("topics.list", topics_list)
     server.register("topics.rename", topics_rename)

@@ -36,6 +36,10 @@ const pcmBytes = z
   .refine((v) => v.byteLength > 0 && v.byteLength % 2 === 0, 'pcm must be 16-bit samples')
   .refine((v) => v.byteLength <= MAX_PCM_BYTES, 'pcm chunk too large');
 
+/** Logos on PDF reports: `reportLogo` is a small PNG preview (data URL) of the user's logo, or null. */
+export const brandingSchema = z.object({ reportLogo: z.string().nullable() }).strict();
+export type Branding = z.infer<typeof brandingSchema>;
+
 export const ipcContract = {
   'system:status': {
     request: z.object({ restart: z.boolean().optional() }).strict(),
@@ -112,6 +116,9 @@ export const ipcContract = {
   },
   'jobs:cancel': { request: byId, response: jobSchema },
   'dashboard:stats': { request: empty, response: dashboardStatsSchema },
+  'branding:get': { request: empty, response: brandingSchema },
+  'branding:pick-report-logo': { request: empty, response: brandingSchema.nullable() },
+  'branding:remove-report-logo': { request: empty, response: brandingSchema },
   'settings:get': { request: empty, response: settingsMapSchema },
   'settings:set': {
     request: z.discriminatedUnion('key', [
@@ -224,6 +231,7 @@ export const MAIN_HANDLED_CHANNELS = [
   'reports:export',
   'models:pick-package',
   'models:install',
+  'branding:pick-report-logo',
 ] as const satisfies readonly IpcChannel[];
 export type MainHandledChannel = (typeof MAIN_HANDLED_CHANNELS)[number];
 
@@ -233,6 +241,8 @@ export const ENGINE_METHOD: Record<Exclude<IpcChannel, MainHandledChannel>, stri
   'projects:create': 'projects.create',
   'projects:list': 'projects.list',
   'dashboard:stats': 'dashboard.stats',
+  'branding:get': 'branding.get',
+  'branding:remove-report-logo': 'branding.removeReportLogo',
   'settings:get': 'settings.get',
   'settings:set': 'settings.set',
   'projects:get': 'projects.get',

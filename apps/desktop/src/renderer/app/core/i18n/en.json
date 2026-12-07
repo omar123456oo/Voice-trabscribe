@@ -410,7 +410,7 @@
   "guide.live.step3": "Press Stop to save the recording in the project.",
   "guide.live.step4": "If the app closes during a recording, the recording is recovered at the next start.",
   "guide.settings.title": "Settings",
-  "guide.settings.intro": "Choose the interface language and appearance.",
+  "guide.settings.intro": "Choose the interface language, the appearance and the logo on reports.",
   "guide.settings.step1": "Open Settings.",
   "guide.settings.step2": "Choose English or العربية for the interface language.",
   "guide.settings.step3": "Choose Light, Dark or Match system for the appearance. Changes apply at once and are saved.",
@@ -451,5 +451,12 @@
   "guide.faq.q6": "Processing is slow.",
   "guide.faq.a6": "Use a smaller Whisper model. Tasks run one after another, so a task waits while another is running. Long recordings take longer on computers without a graphics card.",
   "guide.faq.q7": "Is my data sent anywhere?",
-  "guide.faq.a7": "No. Everything runs on this computer and the app blocks internet access. Your files stay in the app's data folder."
+  "guide.faq.a7": "No. Everything runs on this computer and the app blocks internet access. Your files stay in the app's data folder.",
+  "settings.reportLogo": "Report logo",
+  "settings.reportLogoHint": "PDF reports show the application logo. Add your own logo (for example your organization's) to print it at the top of every report. PNG or JPEG.",
+  "settings.reportLogoChoose": "Choose logo",
+  "settings.reportLogoChange": "Change logo",
+  "settings.reportLogoRemove": "Remove",
+  "errors.INVALID_IMAGE": "The file is not a usable image. Choose a PNG or JPEG under 20 MB.",
+  "guide.settings.step4": "Report logo: press Choose logo to add your own logo (for example your organization's). It is printed at the top of every PDF report next to the application logo."
 }

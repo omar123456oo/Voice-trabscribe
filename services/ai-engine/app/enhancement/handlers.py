@@ -71,15 +71,11 @@ def make_enhance_handler(enhance_fn: EnhanceFn = denoiser.enhance) -> Handler:
 
         model_dir = storage.resolve_inside_models(ctx.data_dir, model_path)
         if model_dir is None:
-            raise EngineError(
-                "MODEL_PACKAGE_INVALID", f"The noise suppression model path is invalid: {model_path!r}"
-            )
+            raise EngineError("MODEL_PACKAGE_INVALID", f"The noise suppression model path is invalid: {model_path!r}")
         try:
             enhanced = enhance_fn(pcm, SAMPLE_RATE, intensity, model_dir)
         except (FileNotFoundError, ValueError, RuntimeError) as e:
-            raise EngineError(
-                "MODEL_PACKAGE_INVALID", f"The noise suppression model could not be used: {e}"
-            ) from e
+            raise EngineError("MODEL_PACKAGE_INVALID", f"The noise suppression model could not be used: {e}") from e
 
         ctx.check_cancelled()
 

@@ -5,7 +5,15 @@ import { app, BrowserWindow, ipcMain, Menu, protocol, session } from 'electron';
 import log from 'electron-log/main';
 import type { EngineStatusDto } from '@ovi/shared-contracts';
 import { EngineProcess, resolveEnginePaths, resolveFfmpegDir } from './engine/engine-process';
-import { pickAudioFiles, pickBackupDestination, pickBackupFile, pickModelPackage, pickReportDestination } from './dialogs';
+import { bundledModelsDir, installBundledModels } from './bundled-models';
+import {
+  pickAudioFiles,
+  pickBackupDestination,
+  pickBackupFile,
+  pickModelPackage,
+  pickReportDestination,
+  pickReportLogo,
+} from './dialogs';
 import { engineEventForwarder, registerIpc } from './ipc/register-ipc';
 import { createMediaHandler, MEDIA_SCHEME, type MediaVariant } from './media-protocol';
 import { PathTokenStore } from './path-tokens';
@@ -160,6 +168,7 @@ app.whenReady().then(async () => {
     pickBackupDestination: (name) => pickBackupDestination(mainWindow, name),
     pickReportDestination: (name) => pickReportDestination(mainWindow, name),
     pickBackupFile: () => pickBackupFile(mainWindow),
+    pickReportLogo: () => pickReportLogo(mainWindow),
     pickModelPackage: () => pickModelPackage(mainWindow),
   });
   engine.on(
@@ -168,9 +177,17 @@ app.whenReady().then(async () => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
     }, logIpc),
   );
+  const modelsDir = bundledModelsDir(process.env, process.execPath);
+  let bundledChecked = false;
   engine.on('status', (s: EngineStatusDto) => {
     log.info(`engine status: ${s.state}${s.message ? ` (${s.message})` : ''}`);
     broadcastStatus(s);
+    if (s.state === 'ready' && modelsDir && !bundledChecked) {
+      bundledChecked = true;
+      installBundledModels(engine.client(), modelsDir, log)
+        .then((names) => names.length && log.info(`installed bundled models: ${names.join(', ')}`))
+        .catch((e) => log.warn(`bundled models: ${String(e)}`));
+    }
   });
   log.info(`starting; data dir=${dataDir}; python=${enginePaths.pythonPath}`);
   createWindow();

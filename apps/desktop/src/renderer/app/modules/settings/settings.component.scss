@@ -6,3 +6,7 @@
 h2 { margin: 0; font-size: 1rem; font-weight: 600; }
 .hint { margin: 4px 0 0; color: var(--ovi-muted); font-size: 0.8125rem; }
 .lock { color: var(--ovi-ok); }
+
+.logo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.logo__app { width: 40px; height: 40px; }
+.logo__user { max-width: 120px; max-height: 40px; object-fit: contain; border: 1px solid var(--ovi-line); border-radius: 4px; padding: 2px; background: #fff; }

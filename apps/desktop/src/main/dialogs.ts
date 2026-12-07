@@ -61,6 +61,17 @@ export async function pickBackupFile(win: BrowserWindow | null): Promise<string 
   return r.canceled || r.filePaths.length === 0 ? null : r.filePaths[0];
 }
 
+/** Open dialog for an image used as the logo on PDF reports. Returns the chosen file, or null when cancelled. */
+export async function pickReportLogo(win: BrowserWindow | null): Promise<string | null> {
+  const options: Electron.OpenDialogOptions = {
+    title: 'Choose report logo',
+    properties: ['openFile'],
+    filters: [{ name: 'Image', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }],
+  };
+  const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  return r.canceled || r.filePaths.length === 0 ? null : r.filePaths[0];
+}
+
 /** Open dialog for a local model package directory. Returns the chosen directory, or null when cancelled. */
 export async function pickModelPackage(win: BrowserWindow | null): Promise<string | null> {
   const options: Electron.OpenDialogOptions = {

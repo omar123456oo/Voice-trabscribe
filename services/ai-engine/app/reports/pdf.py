@@ -50,6 +50,7 @@ from fpdf import FPDF
 
 _FONT_DIR = Path(__file__).resolve().parent / "fonts"
 _ARABIC_FONT_PATH = _FONT_DIR / "NotoNaskhArabic-Regular.ttf"
+_ARABIC_BOLD_FONT_PATH = _FONT_DIR / "NotoNaskhArabic-Bold.ttf"
 _ARABIC_FONT_FAMILY = "NotoNaskhArabic"
 _LATIN_FONT_FAMILY = "NotoSans"
 _LATIN_FONT_PATHS = {"": _FONT_DIR / "NotoSans-Regular.ttf", "B": _FONT_DIR / "NotoSans-Bold.ttf"}
@@ -129,6 +130,7 @@ def _register_fonts(pdf: FPDF) -> None:
     for style, path in _LATIN_FONT_PATHS.items():
         pdf.add_font(_LATIN_FONT_FAMILY, style=style, fname=str(path))
     pdf.add_font(_ARABIC_FONT_FAMILY, style="", fname=str(_ARABIC_FONT_PATH))
+    pdf.add_font(_ARABIC_FONT_FAMILY, style="B", fname=str(_ARABIC_BOLD_FONT_PATH))
     pdf.set_fallback_fonts([_ARABIC_FONT_FAMILY], exact_match=False)
 
 
